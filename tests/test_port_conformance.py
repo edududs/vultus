@@ -1,7 +1,9 @@
-"""PRT-02: each fake is assigned to a variable annotated with its port, so pyright strict proves it
-implements the port. The runtime checks hold the fakes to the contracts their ports document."""
+"""PRT-01: every port is a documented `typing.Protocol`. PRT-02: each fake is assigned to a variable
+annotated with its port, so pyright strict proves it implements the port. The runtime checks hold the
+fakes to the contracts their ports document."""
 
-from typing import TYPE_CHECKING
+import inspect
+from typing import is_protocol
 
 import numpy as np
 import pytest
@@ -18,17 +20,46 @@ from tests.fakes import (
     SequentialPipelineRunner,
     SequentialTracker,
 )
+from vultus.capture.application.ports import FrameSource
+from vultus.face.application.ports import ExpressionClassifier, FaceDetector, FaceLandmarker
 from vultus.face.domain import Face
+from vultus.learning.application.ports import LabelledDataset
 from vultus.learning.domain import LabelledSample
+from vultus.output.application.ports import EventSink, FrameSink
+from vultus.runtime.application.ports import PipelineRunner
 from vultus.shared.domain import BoundingBox, Expression, Frame
+from vultus.tracking.application.ports import PersonDetector, Tracker
 
-if TYPE_CHECKING:
-    from vultus.capture.application.ports import FrameSource
-    from vultus.face.application.ports import ExpressionClassifier, FaceDetector, FaceLandmarker
-    from vultus.learning.application.ports import LabelledDataset
-    from vultus.output.application.ports import EventSink, FrameSink
-    from vultus.runtime.application.ports import PipelineRunner
-    from vultus.tracking.application.ports import PersonDetector, Tracker
+SEQUENCE_DUNDERS = frozenset({"__len__", "__getitem__"})
+"""Dunders a port may declare as part of its contract; other dunders come from `Protocol` itself."""
+
+PORTS: tuple[type, ...] = (
+    FrameSource,
+    FrameSink,
+    EventSink,
+    PersonDetector,
+    Tracker,
+    FaceDetector,
+    FaceLandmarker,
+    ExpressionClassifier,
+    LabelledDataset,
+    PipelineRunner,
+)
+
+
+@pytest.mark.parametrize("port", PORTS, ids=lambda port: port.__name__)
+def test_every_port_is_a_protocol_whose_every_member_documents_its_contract(port: type) -> None:
+    members = {
+        name: member
+        for name, member in vars(port).items()
+        if (inspect.isfunction(member) or isinstance(member, property))
+        and (not name.startswith("_") or name in SEQUENCE_DUNDERS)
+    }
+
+    assert is_protocol(port)
+    assert members, f"{port.__name__} declares no method"
+    for name, member in members.items():
+        assert inspect.getdoc(member), f"{port.__name__}.{name} has no contract docstring"
 
 
 def frame(index: int) -> Frame:
