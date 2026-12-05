@@ -1,8 +1,14 @@
 from pathlib import Path
 
 import pytest
+from hypothesis import settings
 
 from tests.golden import write_golden_image, write_golden_video
+
+# Per-example deadlines flake when the machine is busy (e.g. a GPU training run in a parallel lane);
+# hung tests are caught by pytest-timeout instead.
+settings.register_profile("vultus", deadline=None)
+settings.load_profile("vultus")
 
 
 @pytest.fixture(scope="session")
