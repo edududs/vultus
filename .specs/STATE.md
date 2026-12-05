@@ -103,11 +103,12 @@
 
 ## Handoff
 
-- **Feature**: `.specs/features/m0-foundation`
-- **Phase / Task**: Design (delegated to the M0 milestone master chat)
-- **Completed**: project spec, decisions, M0 spec (confirmed), M0 brief
-- **In-progress**: waiting for the M0 master's design + tasks checkpoint
-- **Next step**: project master reviews M0 design/tasks when messaged, then validates post-Verifier and pushes
+- **Feature**: M0 done (pushed, main @ 5912516). Lanes running: A `m1-capture` (worktree `../vultus-m1`), B `m5-training` (worktree `../vultus-m5`)
+- **Phase / Task**: M1 + M5 milestone masters — Specify
+- **Completed**: M0
+- **In-progress**: none in this session
+- **Next step**: review M1/M5 checkpoint-1 messages; after M1 merges, open lane C (M4) and M2
 - **Blockers**: none
-- **Uncommitted files**: all (no commit yet)
+- **Deferred (from M0)**: iou clamp is dead code (kept as guard); M6 may add `ExpressionPrediction → ExpressionReading` helper in face domain
+- **Uncommitted files**: none
 - **Branch**: main
