@@ -27,7 +27,7 @@ one face per person, without breaking the 33 ms frame budget more than the measu
 | Blendshapes, 3-D landmarks (`z`), head pose / transformation matrices | Not needed by FR-06; `FaceLandmarks` is `N × 2` |
 | GPU inference for YuNet / MediaPipe | `opencv-python` has no CUDA DNN; the MediaPipe Windows wheel has GPU disabled (spike) |
 | Faces without a person box | Brief: unmatched faces are dropped and counted |
-| Detect-every-N / threading / tracking-mode landmarks | AD-007: measure first; R1 owns optimisation |
+| Detect-every-N / threading / tracking-mode landmarks, silencing MediaPipe's stderr | AD-007: measure first; R1 owns optimisation |
 | `vlts models pull` | M2 (FR-10); M4 only declares its assets |
 | Committing face images or model files | AD-002, NFR-04 |
 
@@ -45,12 +45,13 @@ one face per person, without breaking the 33 ms frame budget more than the measu
 | Landmark sanity check | A fit is accepted only when the mean of its points lies inside the YuNet face box | The crop may contain a second face; MediaPipe (`num_faces = 1`) could fit the neighbour | n |
 | Landmarks in the scene | Additive shared change: `FaceObservation.landmarks: NDArray[np.float32] \| None = None`, `N × 2` pixel coordinates, excluded from `==`/hash, owned (AD-012) | FR-06 display needs them in `SceneAnalysis`; `shared` must not import `face` types | n (proposed, brief) |
 | Unmatched-face count | Running total kept by the face stage; `vlts run` prints `faces dropped: K` in its summary when the face stage ran | "dropped and counted" needs a visible counter; no event schema exists before M6 | n |
-| Missing model file | The adapter factory raises a `VultusError` whose message ends with `run: vlts models pull <name>`; `vlts run` prints it and exits 1. At wiring time the policy follows M2's for the person model | Brief; one policy per CLI | n |
-| Missing-model helper location | `vultus.shared.adapters.model_files.require_model(asset, models_dir) -> Path`; if M2 lands an equivalent first, M4 adopts it | Both lanes need it; avoid two copies (flagged to the project master) | n |
-| Landmarks on/off | `vlts run --landmarks/--no-landmarks` (default on) and `--faces/--no-faces` (default on) | 3 faces × ~10 ms may exceed the budget (NFR-01); a switch keeps the floor reachable | n |
+| Missing model file | Adapters load from a given model path; resolving the path and the missing check use M2's `model_files` API (T8). Missing → a warning with `run: vlts models pull <name>` and that stage is skipped (the run continues); corrupt / mismatched → exit 1 | Project master ruling: one rule project-wide | y |
+| Missing-model helper location | Owned by M2 (`shared/adapters/model_files.py`, incl. `MissingModelError`); M4 does not create it and uses it only in T8 | Project master ruling | y |
+| Landmarks on/off | Landmarks **opt-in**: `--landmarks` (default off); faces on by default, `--no-faces` to skip them | Project master ruling (NFR-01, AD-007): 10–11 ms/face on CPU alone breaks the budget and the M5 model is unaligned; R1 owns landmark speed and MediaPipe's stderr noise | y |
 | Heavy tests with a real face | Opt-in: `VULTUS_FACE_IMAGE=<path to a local image with one frontal face>`; skipped when unset | No images of real people in the repo; still a discriminating real check | n |
 
-**Open questions:** none — all resolved or logged above.
+**Open questions:** none — all resolved or logged above. Checkpoint 1 approved by the project master (2026-12-05):
+(a) `FaceObservation.landmarks`, (c) head-anchor association and (d) the `mediapipe` dependency accepted as proposed.
 
 ---
 
@@ -167,8 +168,9 @@ the colour at landmark pixels and the original image elsewhere.
 2. **MDL-02** The landmarker adapter module SHALL declare `ModelAsset("face-landmarker", <storage.googleapis.com
    …/face_landmarker/float16/1/face_landmarker.task>, "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
    "face_landmarker.task", "Apache-2.0")`.
-3. **MDL-03** WHEN an adapter is built from a models dir that lacks its file THEN it SHALL raise a `VultusError`
-   whose message names the missing path and ends with `run: vlts models pull <name>`.
+3. **MDL-03** WHEN an adapter is built THEN it SHALL load from the model file path it is given (no lookup of its
+   own); resolving `<models_dir>/<name>/<filename>` and the missing-file check belong to M2's `model_files` API, used
+   by the composition root (RUN-04).
 4. **MDL-04** WHEN the landmarker's module is imported (e.g. by the model catalogue or `vlts --help`) THEN
    `mediapipe` SHALL NOT be imported; it is imported only when a landmarker is built (import costs ~1.3 s and pulls
    matplotlib and sounddevice).
@@ -182,11 +184,13 @@ the colour at landmark pixels and the original image elsewhere.
 **Acceptance Criteria**:
 
 1. **RUN-01** WHEN `vlts run` runs with person detection on and default options THEN each frame's analysis SHALL
-   pass through the face stage (SCN-02) with YuNet and the MediaPipe landmarker built from the models dir.
-2. **RUN-02** WHEN `--no-landmarks` is given THEN the face stage SHALL run without a landmarker.
+   pass through the face stage (SCN-02) with YuNet and **no** landmarker.
+2. **RUN-02** WHEN `--landmarks` is given THEN the face stage SHALL also fit landmarks with MediaPipe.
 3. **RUN-03** WHEN `--no-faces` is given THEN no face model SHALL be loaded and the analysis SHALL be M2's.
-4. **RUN-04** WHEN a face model file is missing (faces on) THEN `vlts run` SHALL follow M2's missing-model policy
-   (default: `vlts: error: … run: vlts models pull <name>`, exit 1) before opening the source.
+4. **RUN-04** WHEN a needed face model file is missing THEN `vlts run` SHALL log a warning ending with
+   `run: vlts models pull <name>` and skip that stage (YuNet missing → no face stage; landmarker missing with
+   `--landmarks` → faces without landmarks) and run on; WHEN a model file is corrupt or mismatched (per M2's API)
+   THEN it SHALL print `vlts: error: …` and exit 1 before opening the source.
 5. **RUN-05** WHEN the face stage ran THEN the summary line SHALL end with `  faces dropped: K` (K = running total).
 
 ---
@@ -226,7 +230,7 @@ the colour at landmark pixels and the original image elsewhere.
 | Concurrency / ordering | N/A because the runner is sequential (AD-007); SCN-02 keeps people order |
 | Data lifecycle | NFR-04: crops live only in memory for one call, never written |
 | Observability | RUN-05 dropped-face counter; latency measured at checkpoint 2 (NFR-09 per-stage timings are R1) |
-| External-dependency failure | MDL-03 missing model; MediaPipe stderr noise documented (cannot be silenced by env vars, spike) |
+| External-dependency failure | RUN-04 missing / corrupt model; MediaPipe stderr noise documented (cannot be silenced by env vars, spike) |
 | State-transition integrity | FDT-06 input-size reset; LMK-06 closed state |
 
 ---

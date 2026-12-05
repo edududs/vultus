@@ -1,11 +1,11 @@
 # M4 — Face & Landmarks Design
 
 **Spec**: `.specs/features/m4-face/spec.md` · **Brief**: `brief.md` (binding)
-**Status**: Draft (checkpoint 1)
+**Status**: Approved (project master, checkpoint 1, 2026-12-05)
 
 Conforms to AD-001..AD-012. No AD is superseded. YuNet (OpenCV DNN) and MediaPipe (own runtime, LiteRT/XNNPACK)
 are the exceptions AD-005 already names. One additive shared-kernel change is proposed (`FaceObservation.landmarks`)
-and one shared adapter helper (`require_model`) that M2 also needs — both flagged at checkpoint 1.
+(approved at checkpoint 1). Model-file lookup is M2's `shared/adapters/model_files.py`; M4 adapters take a path.
 
 ---
 
@@ -19,7 +19,7 @@ Machine: the owner's laptop (16 logical CPUs), `opencv-python` 5.1.0.95, `mediap
 | YuNet latency, CPU, 720p group photo (median of 30) | 1280×720: **18.7 ms** (82 faces) · 960×540: 12.0 ms (73) · **640×360: 6.1 ms** (48, smallest found ≈ 17 px wide at 720p) | Detect on the frame downscaled to longer side 640 (FDT-02) |
 | `mediapipe` 1.3.0 API | Same Tasks API as 0.10: `mediapipe.tasks.python.vision.FaceLandmarker.create_from_options(FaceLandmarkerOptions(base_options=BaseOptions(model_asset_path=…), running_mode=IMAGE, num_faces=k))`, `detect(mp.Image(SRGB, rgb)) -> FaceLandmarkerResult.face_landmarks: list[list[NormalizedLandmark(x, y, z, …)]]`, `close()` (idempotent). 478 points | Adapter over a narrow `LandmarkFitter` seam |
 | Full frame vs crop per face | Full-frame 720p: **0/82** faces (group photo), **0/1** (62 px face), 0 at 120 and 200 px faces, **1/3** at 300 px faces — its internal short-range detector misses anything but a large, close face. Crop around the YuNet box: **4/4** fitted at 1.25×, 1.5×, 2.0× | **Crop strategy** (LMK-01); full-frame-cached rejected |
-| Landmark latency per face | **≈ 10–11 ms** per call regardless of crop size (48 px … 256 px); 3 faces sequential ≈ 31–47 ms; `VIDEO` (tracking) mode no faster (11.3 ms) | ≤ 3 faces × 10 ms exceeds the 33 ms budget alone → landmarks only for faces matched to a person, `--no-landmarks` switch, numbers reported; optimisation is R1 (AD-007) |
+| Landmark latency per face | **≈ 10–11 ms** per call regardless of crop size (48 px … 256 px); 3 faces sequential ≈ 31–47 ms; `VIDEO` (tracking) mode no faster (11.3 ms) | ≤ 3 faces × 10 ms exceeds the 33 ms budget alone → landmarks only for faces matched to a person and **opt-in** (`--landmarks`, project master ruling); optimisation is R1 (AD-007) |
 | GPU delegate | `BaseOptions(delegate=GPU)` → `NotImplementedError: GPU processing is disabled in build flags` (Windows wheel) | CPU only (Out of Scope) |
 | ROI (`ImageProcessingOptions.region_of_interest`) | Not usable from the 1.3 Python API (no `RectF` container exposed) | Crop ourselves |
 | Dependencies / licences | `mediapipe` 1.3.0 (Apache-2.0, `py3-none-win_amd64`) requires `absl-py`, `flatbuffers`, `sounddevice` (MIT), `matplotlib` (PSF-style, permissive) and `opencv-contrib-python` (dropped by the existing `[tool.uv]` override — verified: only `opencv-python` installed) | Permissive (AD-002, NFR-06) |
@@ -37,7 +37,6 @@ graph LR
   subgraph shared
     SO[domain.scene: FaceObservation + landmarks]
     SC[domain.checks: finite_float32, point_count]
-    SM[adapters.model_files: require_model, MissingModelError]
   end
   subgraph face
     FD[domain.association: associate, FaceAssignment]
@@ -67,7 +66,6 @@ once → `associate(person boxes, face boxes)` → for each assigned face `landm
 ```
 src/vultus/
 ├── shared/domain/{checks.py (+finite_float32, point_count), scene.py (+landmarks)}
-├── shared/adapters/model_files.py                     require_model, MissingModelError
 ├── face/domain/{association.py, geometry.py}          (arrays.py removed → shared.checks)
 ├── face/adapters/{yunet.py, landmarks.py, mediapipe_fitter.py}
 ├── runtime/application/faces.py                       FaceStage
@@ -77,7 +75,7 @@ typings/mediapipe/**.pyi                               minimal stubs
 tests/
 ├── face/{test_association.py, test_geometry.py, test_yunet.py, test_landmarks.py,
 │         test_face_detector_contract.py, test_face_landmarker_contract.py, test_real_models.py (heavy)}
-├── shared/{test_scene.py (+), test_model_files.py}
+├── shared/{test_scene.py (+), test_checks.py}
 ├── runtime/test_face_stage.py
 ├── output/test_annotate.py (+)
 └── test_cli_run.py (+, last task)
@@ -92,7 +90,7 @@ tests/
 | `Face`, `FaceLandmarks`, `FaceDetector`, `FaceLandmarker` | `face.domain`, `face.application.ports` | Implemented as-is; no port change |
 | `BoundingBox.center`, `.clip`, `.width`, `.height` | `shared.domain.geometry` | Association eligibility, clipping YuNet boxes |
 | `finite_float32` | `face/domain/arrays.py` | **Moved** to `shared.domain.checks` with a new `point_count` (shared by `Face`, `FaceLandmarks` and `FaceObservation`) — one copy |
-| `ModelAsset.path_in` | `shared.domain.model_asset` | `require_model` resolves and checks the file |
+| `ModelAsset.path_in` | `shared.domain.model_asset` | heavy tests resolve `models/<name>/<file>`; the CLI uses M2's `model_files` API (T8) |
 | `FrameAnnotator`, `track_colour` | `output.adapters.annotate`, `output.domain` | Landmarks drawn in the person's colour on the reused canvas |
 | `ScriptedFaceDetector`, `FixedFaceLandmarker` | `tests/fakes.py` | Contract-suite subjects and `FaceStage` fakes |
 | Contract-class pattern | `tests/capture/test_frame_source_contract.py` | Same shape for `FaceDetectorContract`, `FaceLandmarkerContract` |
@@ -106,7 +104,7 @@ tests/
 | `pyproject.toml` / `uv.lock` | `uv add "mediapipe>=1.3.0"` (runtime dep) — additive |
 | `SceneAnalysis` | Unchanged; `FaceObservation` gains an optional third field with a default (existing positional calls keep working) |
 | M2 analysis + catalogue | Last task: compose `FaceStage` after M2's person analysis; add `YUNET`, `FACE_LANDMARKER` to M2's model catalogue |
-| `cli/run.py` | Last task: `--faces/--no-faces`, `--landmarks/--no-landmarks`, summary suffix — additive |
+| `cli/run.py` | Last task: `--faces/--no-faces` (on), `--landmarks` (opt-in), summary suffix — additive |
 
 ---
 
@@ -119,9 +117,6 @@ tests/
 - `scene.py` — `FaceObservation(box, expression, landmarks: NDArray[np.float32] | None = field(default=None,
   compare=False))`; `__post_init__`: `landmarks` is `None` or `point_count(landmarks) ≥ 1`, else
   `InvalidValueError` (SCN-01). Docstring: owned (AD-012), excluded from `==`/hash (bulk data, not identity).
-- `adapters/model_files.py` — `MissingModelError(VultusError)`; `require_model(asset: ModelAsset, models_dir: Path)
-  -> Path`: `asset.path_in(models_dir)` if it is a file, else raise with
-  `f"{path} is missing; run: vlts models pull {asset.name}"` (MDL-03). If M2 lands an equivalent first, T2 adopts it.
 
 ### face.domain (pure, Hypothesis-tested)
 
@@ -142,7 +137,7 @@ tests/
   - `YuNetFaceDetector(net: YuNetNet, *, max_side=DETECTION_MAX_SIDE)` — `detect(frame)`: `detection_size` →
     `cv2.resize(INTER_AREA)` when smaller → `setInputSize` only when the size changes (FDT-06) → `net.detect` →
     narrow `None`/`MatLike` to `N × 15` float32 → `decode_rows`. `from_models(models_dir, *, score=0.9, nms=0.3,
-    top_k=5000)` = `require_model(YUNET, …)` + `cv2.FaceDetectorYN.create(...)` (heavy).
+    top_k=5000)` → `from_model(path, …)` = `cv2.FaceDetectorYN.create(str(path), …)` (heavy; MDL-03).
 - `landmarks.py` (no mediapipe import at module level, MDL-04)
   - `FACE_LANDMARKER = ModelAsset("face-landmarker", "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task", "64184e22…bc9ff", "face_landmarker.task", "Apache-2.0")` (MDL-02).
   - `LandmarkFitter(Protocol)`: `fit(rgb: NDArray[np.uint8]) -> NDArray[np.float32] | None` (normalised `N × 2`),
@@ -150,7 +145,7 @@ tests/
   - `CroppingFaceLandmarker(fitter, *, crop_scale=1.5)` — `landmarks(frame, face)`: `landmark_crop` (`None` → `None`
     without fitting) → `cv2.cvtColor(crop, BGR2RGB)` (a new contiguous array; the frame is not touched) →
     `fitter.fit` → `to_frame` → `centroid_inside` → `FaceLandmarks` or `None`. `close()` once (LMK-06).
-  - `mediapipe_landmarker(models_dir) -> CroppingFaceLandmarker` — `require_model` then imports
+  - `mediapipe_landmarker(model_path: Path) -> CroppingFaceLandmarker` — imports
     `mediapipe_fitter` inside the function (`# noqa: PLC0415`).
 - `mediapipe_fitter.py` — `MediaPipeFitter(model_path)`: `FaceLandmarker.create_from_options(IMAGE, num_faces=1)`;
   `fit` → `mp.Image(SRGB, rgb)` → `detect` → first face's `(x, y)` as float32 `N × 2`, or `None`; `close()`.
@@ -172,9 +167,9 @@ tests/
 
 ### cli (T8, after M2 merges)
 
-- `run.py` — options `--faces/--no-faces` (default on), `--landmarks/--no-landmarks` (default on); the face
-  adapters built inside the existing `ExitStack` (landmarker closed by it) **before** the source opens, so a missing
-  model fails before any device opens (RUN-04); `analyze = lambda frame: compose(m2_analysis(frame), stage)`; the
+- `run.py` — options `--faces/--no-faces` (default on), `--landmarks` (default off); model paths resolved with
+  M2's `model_files` API: missing → warning + stage skipped, corrupt → exit 1 before the source opens (RUN-04); the
+  face adapters built inside the existing `ExitStack` (landmarker closed by it); `analyze = lambda frame: compose(m2_analysis(frame), stage)`; the
   summary gains `  faces dropped: K`. Option → behaviour decisions extracted into pure functions (L-002) and one
   end-to-end wiring test with fakes injected through the same factory seam the M2 wiring uses.
   Catalogue: `YUNET` and `FACE_LANDMARKER` appended to M2's list.
@@ -207,12 +202,12 @@ whose 478 landmarks have their mean inside the face box. New fakes (`ScriptedYuN
 
 | Scenario | Handling | User impact |
 | -------- | -------- | ----------- |
-| Model file missing | `MissingModelError` from `require_model` | `vlts: error: models/yunet/… is missing; run: vlts models pull yunet`, exit 1 |
+| Model file missing | M2's `model_files` API (T8) | warning `… run: vlts models pull yunet`; that stage skipped, run continues |
 | Model file present but corrupt | `cv2.error` / MediaPipe `RuntimeError` propagates (traceback) | `pull` verifies SHA-256, so this means a hand-edited file; fail fast, no wrapping |
 | Bad YuNet row (NaN, empty after clip) | Row skipped (FDT-04) | Face missing that frame |
 | No fit / off-face fit / tiny crop | `None` (LMK-03..05) | Face box without dots |
 | Face without a person | Dropped, counted (ASC-04) | `faces dropped: K` in the summary |
-| MediaPipe stderr logs | Not suppressed | Cosmetic lines at start-up |
+| MediaPipe stderr logs | Not suppressed (R1) | Cosmetic lines at start-up, only with `--landmarks` |
 
 ---
 
@@ -220,13 +215,13 @@ whose 478 landmarks have their mean inside the face box. New fakes (`ScriptedYuN
 
 | Concern | Location | Impact | Mitigation |
 | ------- | -------- | ------ | ---------- |
-| Landmarks ≈ 10 ms/face CPU; 3 faces ≈ 30–47 ms | `mediapipe_fitter.py` | Below 30 FPS with 3 people (NFR-01) | Landmarks only for matched faces; `--no-landmarks`; numbers reported; R1 (detect-every-N, threads) |
+| Landmarks ≈ 10 ms/face CPU; 3 faces ≈ 30–47 ms | `mediapipe_fitter.py` | Below 30 FPS with 3 people (NFR-01) | Opt-in `--landmarks`; only matched faces; numbers reported; R1 (detect-every-N, threads) |
 | YuNet 6 ms + M2 detector + landmarks on one thread | runtime | Frame budget | Downscale to 640 (spike); sequential runner (AD-007) |
 | MediaPipe drags matplotlib/sounddevice and 1.3 s import | `pyproject.toml` | Slow CLI start, bigger install | Lazy import (MDL-04, subprocess test); accepted install size (permissive) |
 | Untyped `mediapipe` | adapters | pyright strict noise | Minimal local stubs; only `mediapipe_fitter.py` touches them |
 | Hand-written stubs drift from the library | `typings/mediapipe` | Wrong types → runtime error | Heavy test drives the real API through the same code; stubs cover only used names |
 | `FaceObservation` field excluded from `==` | `shared/domain/scene.py` | Two scenes differing only in landmarks compare equal | Documented; equality of bulk arrays is ambiguous anyway (AD-004 `eq=False` precedent) |
-| Overlap with M2 on `require_model` / catalogue / `cli/run.py` | shared, cli | Merge conflicts, two helpers | Flagged at checkpoint 1; additive edits; adopt M2's helper if it lands first |
+| Overlap with M2 on catalogue / `cli/run.py` | cli | Merge conflicts | Model lookup is M2's (ruling); T8 after M2 merges; additive edits |
 | No real face in the fast gate | tests | Real accuracy unseen | Opt-in `VULTUS_FACE_IMAGE` heavy test + manual webcam check |
 | `face/domain/arrays.py` removal | imports | Other code importing it breaks | `grep` shows only `face.py`/`prediction.py` use it |
 
@@ -243,4 +238,4 @@ whose 478 landmarks have their mean inside the face box. New fakes (`ScriptedYuN
 | Seams | `YuNetNet` and `LandmarkFitter` protocols inside the adapters, fakes in `tests/fakes.py` | Adapter logic fast-tested (L-001: drive the real call site); vendor calls heavy-only |
 | Landmarks in the scene | Optional ndarray on `FaceObservation`, `compare=False` | FR-06 display; no `face` import in `shared` |
 | Landmark drawing | Vectorised pixel set | 478 points × 3 faces per frame; no per-point draw calls |
-| Model helper | `shared.adapters.model_files.require_model` | Both lanes need it; not domain (touches the filesystem) |
+| Model paths | Adapters take a path; lookup via M2's `model_files` | One owner (project master ruling) |

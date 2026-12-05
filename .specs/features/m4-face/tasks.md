@@ -11,7 +11,7 @@ flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimin
 ---
 
 **Design**: `.specs/features/m4-face/design.md`
-**Status**: Draft (checkpoint 1) — 8 tasks, one batch → executed inline by the milestone master; T8 waits for M2 on
+**Status**: Approved (checkpoint 1, 2026-12-05) — 8 tasks, one batch → executed inline by the milestone master; T8 waits for M2 on
 `main`; Verifier = fresh sub-agent.
 
 ---
@@ -25,13 +25,12 @@ flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimin
 | Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command |
 | ---------- | ------------------ | -------------------- | ---------------- | ----------- |
 | `shared.domain` (`checks`, `scene`) | unit, Hypothesis | SCN-01 accept/reject, equality excludes landmarks; moved helpers keep `Face`/`FaceLandmarks` tests green | `tests/shared/test_*.py`, `tests/face/test_domain.py` | `uv run poe test` |
-| `shared.adapters.model_files` | unit on `tmp_path` | present → path; missing → message names path + hint (MDL-03) | `tests/shared/test_model_files.py` | `uv run poe test` |
 | `face.domain` (`association`, `geometry`) | unit, Hypothesis properties + worked examples | ASC-01..05, FDT-02, LMK-01/02/04/05 1:1, every listed edge case | `tests/face/test_association.py`, `tests/face/test_geometry.py` | `uv run poe test` |
 | `face.adapters` (yunet, landmarks) through seams | unit with hand-written fakes + contract suites | FDT-01..06, LMK-01..06, MDL-01/02/04 (subprocess `sys.modules`), TST-01/02 fast subjects | `tests/face/test_yunet.py`, `tests/face/test_landmarks.py`, `tests/face/test_*_contract.py` | `uv run poe test` |
 | real YuNet / MediaPipe | `@pytest.mark.heavy` | contract suites on real models; `VULTUS_FACE_IMAGE` positive check; skip hints (TST-03) | `tests/face/test_real_models.py`, `*_contract.py` heavy subclasses | `uv run poe heavy` |
 | `runtime.application.faces` | unit with fakes | SCN-02 every branch (no people, no faces, landmarker `None`, fit `None`, drop totals) | `tests/runtime/test_face_stage.py` | `uv run poe test` |
 | `output.adapters.annotate` | unit on synthetic canvases | SCN-03/04 incl. out-of-canvas points, frame untouched (L-004: compare with expected background) | `tests/output/test_annotate.py` | `uv run poe test` |
-| `cli/run.py` | integration via `CliRunner` + pure decision functions (L-002) | RUN-01..05 happy + missing-model + flags | `tests/test_cli_run.py` | `uv run poe test` |
+| `cli/run.py` | integration via `CliRunner` + pure decision functions (L-002) | RUN-01..05 happy + missing (warn, skip) + corrupt (exit 1) + flags | `tests/test_cli_run.py` | `uv run poe test` |
 | build config, `typings/` stubs | none | build gate (pyright strict over the adapter that uses them) | — | `uv run poe check` |
 
 ## Gate Check Commands
@@ -69,18 +68,15 @@ Phase 4 (wiring):      T8   (after M2 is merged into main and main is merged her
 **Tests**: none (build) · **Gate**: quick
 **Commit**: `build: add mediapipe with minimal typing stubs`
 
-### T2: Shared — landmarks on FaceObservation, point helpers, require_model
+### T2: Shared — landmarks on FaceObservation, point helpers
 
 **What**: move `finite_float32` to `shared.domain.checks`, add `point_count` (used by `Face`, `FaceLandmarks`,
-`FaceObservation`); delete `face/domain/arrays.py`; `FaceObservation.landmarks` (SCN-01);
-`shared/adapters/model_files.py` (`MissingModelError`, `require_model`, MDL-03).
-**Where**: `src/vultus/shared/domain/{checks,scene}.py`, `src/vultus/shared/adapters/model_files.py`,
-`src/vultus/face/domain/{face,prediction}.py`
-**Depends on**: None · **Requirement**: SCN-01, MDL-03
+`FaceObservation`); delete `face/domain/arrays.py`; `FaceObservation.landmarks` (SCN-01). (`model_files` is M2's.)
+**Where**: `src/vultus/shared/domain/{checks,scene}.py`, `src/vultus/face/domain/{face,prediction}.py`
+**Depends on**: None · **Requirement**: SCN-01
 **Done when**:
 - [ ] Hypothesis: any finite float32 `N × 2` (`N ≥ 1`) accepted; wrong dtype/shape/non-finite/empty rejected; equality
       ignores landmarks; array identity kept (no copy)
-- [ ] missing file → `MissingModelError` whose message contains the path and ends `run: vlts models pull <name>`
 - [ ] all existing tests pass unchanged; `uv run poe check` exits 0
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(shared): carry face landmarks in the scene and locate model files`
@@ -100,9 +96,9 @@ Phase 4 (wiring):      T8   (after M2 is merged into main and main is merged her
 ### T4: YuNet face detector
 
 **What**: `face/domain/geometry.py` `detection_size`; `face/adapters/yunet.py` (`YUNET`, `YuNetNet`, `decode_rows`,
-`YuNetFaceDetector`, `from_models`); `ScriptedYuNetNet` fake; `FaceDetectorContract` with fake, seam and heavy
+`YuNetFaceDetector`, `from_model(path)`); `ScriptedYuNetNet` fake; `FaceDetectorContract` with fake, seam and heavy
 subjects; heavy real-model test (skip hint, `VULTUS_FACE_IMAGE`).
-**Depends on**: T2 · **Requirement**: FDT-01..06, MDL-01, TST-01, TST-03
+**Depends on**: T2 · **Requirement**: FDT-01..06, MDL-01, MDL-03, TST-01, TST-03
 **Done when**:
 - [ ] `detection_size` properties (longer side ≤ 640, aspect within rounding, identity when small); decode maps a
       scripted 1280 × 720 → 640 × 360 row exactly back (worked example), clamps score, skips NaN / empty rows
@@ -154,12 +150,14 @@ subprocess test.
 
 ### T8: Faces in `vlts run` (after M2)
 
-**What**: wire `FaceStage` after M2's person analysis; `--faces/--no-faces`, `--landmarks/--no-landmarks`; summary
-`faces dropped: K`; assets in M2's catalogue; missing-model policy aligned with M2 (RUN-04).
+**What**: wire `FaceStage` after M2's person analysis; `--faces/--no-faces` (on), `--landmarks` (opt-in); summary
+`faces dropped: K`; assets in M2's catalogue; paths via M2's `model_files`: missing → warning + skip, corrupt → exit 1
+(RUN-04).
 **Depends on**: T4, T5, T6, T7, M2 on `main` · **Requirement**: RUN-01..05
 **Done when**:
-- [ ] pure decision functions tested (L-002) + one end-to-end `CliRunner` test with fakes; missing model → message +
-      exit per M2 policy before the source opens; `--no-faces` loads no face model
+- [ ] pure decision functions tested (L-002) + one end-to-end `CliRunner` test with fakes; missing model → warning with the
+      pull hint, stage skipped; corrupt → exit 1 before the source opens; `--no-faces` loads no face model; landmarks
+      only with `--landmarks`
 - [ ] manual: `vlts run --source webcam` shows box + landmarks on a face; latency measured (YuNet/frame, landmarks/face)
 - [ ] `uv run poe check && uv run poe coverage && uv run poe heavy` exit 0
 **Tests**: integration · **Gate**: build
