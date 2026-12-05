@@ -19,7 +19,14 @@ from vultus.learning.domain import (
     TrainingSummary,
 )
 from vultus.output.domain import SinkSignal
-from vultus.shared.domain import Expression, Frame, SceneAnalysis
+from vultus.shared.domain import (
+    AssetStatus,
+    Expression,
+    Frame,
+    ModelAsset,
+    ModelDownloadError,
+    SceneAnalysis,
+)
 from vultus.tracking.domain import Detection, Track
 
 
@@ -283,3 +290,22 @@ class InMemoryModelStore:
     def save_card(self, card: ExpressionModelCard) -> Path:
         self.cards.append(card)
         return self._root / f"{card.name}.json"
+
+
+class InMemoryModelFiles:
+    """`ModelFiles` as a dict of statuses. `fetch` makes an asset present, or fails for names in `failing`."""
+
+    def __init__(self, statuses: Mapping[str, AssetStatus], failing: Sequence[str] = ()) -> None:
+        self.statuses = dict(statuses)
+        self._failing = frozenset(failing)
+        self.fetched: list[str] = []
+
+    def status(self, asset: ModelAsset) -> AssetStatus:
+        return self.statuses.get(asset.name, AssetStatus.MISSING)
+
+    def fetch(self, asset: ModelAsset) -> None:
+        self.fetched.append(asset.name)
+        if asset.name in self._failing:
+            msg = f"cannot download {asset.url}: unreachable"
+            raise ModelDownloadError(msg)
+        self.statuses[asset.name] = AssetStatus.PRESENT

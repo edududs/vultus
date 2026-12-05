@@ -22,7 +22,7 @@
 - **Status**: active
 
 ### AD-003
-- **Decision**: DDD + hexagonal, context-first (`shared, capture, tracking, face, learning, runtime, output, cli`), each `domain/application/adapters`. Ports are `typing.Protocol`. Manual composition root in `cli/` (no DI container). An architecture test enforces import rules.
+- **Decision**: DDD + hexagonal, context-first (`shared, capture, tracking, face, learning, runtime, output, cli`), each `domain/application/adapters`. Ports are `typing.Protocol`. Manual composition root in `cli/` (no DI container). An architecture test enforces import rules; any context's adapters may import `vultus.shared.adapters` (shared infra: downloads, ORT session), other cross-context adapter imports stay forbidden (amended by M2).
 - **Reason**: Swappable vendors (1 adapter + config), testable core; ~10 ports don't justify a container.
 - **Trade-off**: More files than a flat script.
 - **Scope**: `src/vultus/**`
@@ -38,7 +38,7 @@
 - **Status**: active
 
 ### AD-005
-- **Decision**: All inference runs on ONNX Runtime (CUDA EP, CPU fallback). PyTorch is used only for training, inside `learning/adapters`. Exceptions named in AD-006: YuNet (OpenCV DNN) and MediaPipe (own runtime). One CUDA major for both: **CUDA 13** (`onnxruntime-gpu` 1.32 needs cu13 runtime/cuDNN → torch from the `cu130` index; amended 2026-12-05 by M5).
+- **Decision**: All inference runs on ONNX Runtime (CUDA EP, CPU fallback). PyTorch is used only for training, inside `learning/adapters`. Runtime dep `onnxruntime-gpu[cuda,cudnn]`; sessions are built in `shared.adapters.onnx_runtime` (calls `preload_dlls()`, else CUDA silently falls back to CPU). Exceptions named in AD-006: YuNet (OpenCV DNN) and MediaPipe (own runtime). One CUDA major for both: **CUDA 13** (`onnxruntime-gpu` 1.32 needs cu13 runtime/cuDNN → torch from the `cu130` index; amended 2026-12-05 by M5).
 - **Reason**: One fast, light runtime for every model; production-style export flow.
 - **Trade-off**: Export step; torch still a (dev/train) dependency.
 - **Scope**: `tracking`, `face`, `learning`
@@ -46,7 +46,7 @@
 - **Status**: active
 
 ### AD-006
-- **Decision**: Stack per stage — person: RTMDet/YOLOX via `rtmlib` (later RTMPose); tracking: own ByteTrack; face: YuNet (`cv2.FaceDetectorYN`); landmarks: MediaPipe Face Landmarker; expression: own CNN; screen: `mss` + `WDA_EXCLUDEFROMCAPTURE` on our window.
+- **Decision**: Stack per stage — person: YOLOX-tiny ONNX via an own thin ORT adapter (amended by M2: rtmlib returns no scores, is untyped, unverified downloads; later RTMPose); tracking: own ByteTrack; face: YuNet (`cv2.FaceDetectorYN`); landmarks: MediaPipe Face Landmarker; expression: own CNN; screen: `mss` + `WDA_EXCLUDEFROMCAPTURE` on our window.
 - **Reason**: Permissive, ONNX-friendly, fast on a 4050; own tracker is small and property-testable.
 - **Trade-off**: Maintain own tracker.
 - **Scope**: adapters of `capture`, `tracking`, `face`
@@ -54,7 +54,7 @@
 - **Status**: active
 
 ### AD-007
-- **Decision**: Performance: measure first, algorithmic tricks (detect every N frames, batching, FP16, buffer reuse) before concurrency; MVP runner is sequential behind the `PipelineRunner` port; threads/processes only when profiling shows the bottleneck.
+- **Decision**: Performance: measure first, algorithmic tricks (detect every N frames, batching, FP16, buffer reuse) before concurrency; MVP runner is sequential behind the `PipelineRunner` port; threads/processes only when profiling shows the bottleneck. MVP defaults: face landmarks are opt-in (`--landmarks`; MediaPipe is CPU-only on Windows, ~10 ms/face). Missing model → warn with the pull hint and skip the stage; corrupt/mismatched model → exit 1.
 - **Reason**: Optimise the real bottleneck, not a guessed one.
 - **Trade-off**: MVP may run below target until R1.
 - **Scope**: `runtime`
@@ -88,11 +88,11 @@
 ### AD-011
 - **Decision**: Process: a **project master** session owns PROJECT/STATE and validates; each milestone gets its own **milestone master** chat that runs tlc-spec-driven (design → tasks → execute → verifier) and spawns its own sub-agents; checkpoints = design+tasks approval and post-Verifier review (via SendMessage). Parallel lanes use git worktrees. One Conventional Commit per task; only the project master pushes (authorized). The owner is asked only genuinely new, non-deducible questions. Continuity via `## Handoff
 
-- **Feature**: M0, M1 merged (main). Lanes: B `m5-training` (`../vultus-m5`, at checkpoint 2 soon); A `m2-person` (`../vultus-m2`); C `m4-face` (`../vultus-m4`)
-- **Phase / Task**: M2 + M4 Specify; M5 Verifier
-- **Completed**: M0, M1
+- **Feature**: M0, M1, M5 merged (main). Lanes: A `m2-person` (`../vultus-m2`), C `m4-face` (`../vultus-m4`) — chats to open
+- **Phase / Task**: M2 + M4 kickoff
+- **Completed**: M0, M1, M5 (FER+ test acc 0.874; disgust/fear recall 0.50/0.60 — weak spot for R4)
 - **In-progress**: none in this session
-- **Next step**: M5 checkpoint 2 → merge; M2 task 1 (`models pull`) → merge early, tell M4; M2/M4 checkpoint 1 review; then M3 (lane A), M6 after M3+M4+M5
+- **Next step**: kick off M2/M4; M2 task 1 (`models pull`) → merge early, tell M4; checkpoint reviews; then M3 (lane A), M6 after M3+M4
 - **Blockers**: none
 - **Deferred**: iou clamp is dead code (kept as guard); M6 may add `ExpressionPrediction → ExpressionReading` helper; `vlts doctor` camera probe prints an OpenCV `[WARN] can't capture by index` on stderr (cosmetic); DPI scaling ≠ 100 % untested (documented in M1)
 - **Uncommitted files**: none

@@ -11,7 +11,6 @@ import torch
 
 from tests.fakes import SHADE_STEP, InMemoryLabelledDataset
 from vultus.face.domain import ExpressionPrediction
-from vultus.learning.adapters.files import sha256_of
 from vultus.learning.adapters.model_store import FileModelStore, read_card
 from vultus.learning.adapters.onnx_scorer import OnnxExpressionScorer
 from vultus.learning.adapters.torch.network import Deployable, ExpressionNet
@@ -25,6 +24,7 @@ from vultus.learning.domain import (
     TrainingConfig,
     class_weights,
 )
+from vultus.shared.adapters.files import sha256_of
 from vultus.shared.domain import Expression
 
 pytestmark = pytest.mark.heavy
