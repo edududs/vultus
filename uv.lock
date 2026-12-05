@@ -2,6 +2,12 @@ version = 1
 revision = 3
 requires-python = "==3.13.*"
 
+[manifest]
+overrides = [
+    { name = "onnxruntime", marker = "sys_platform == 'never'" },
+    { name = "opencv-contrib-python", marker = "sys_platform == 'never'" },
+]
+
 [[package]]
 name = "annotated-doc"
 version = "0.0.7"

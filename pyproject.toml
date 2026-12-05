@@ -31,3 +31,11 @@ dev = [
     "pytest-timeout>=2.4.0",
     "ruff>=0.17.6",
 ]
+
+[tool.uv]
+# One OpenCV (opencv-python) and one ONNX Runtime (onnxruntime-gpu): third-party pins on the
+# contrib/CPU variants (rtmlib, mediapipe) are dropped with a marker that never matches (AD-002).
+override-dependencies = [
+    "onnxruntime; sys_platform == 'never'",
+    "opencv-contrib-python; sys_platform == 'never'",
+]
