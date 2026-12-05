@@ -28,3 +28,8 @@ def expression_label(reading: ExpressionReading) -> str:
 
 def track_colour(track_id: int) -> Colour:
     return PALETTE[(track_id - 1) % len(PALETTE)]
+
+
+def fps_label(fps: float | None) -> str:
+    """The FPS overlay: one decimal, or `--` before there is a rate."""
+    return "FPS --" if fps is None else f"FPS {fps:.1f}"

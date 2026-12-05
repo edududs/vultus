@@ -3,7 +3,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vultus.output.domain import PALETTE, expression_label, person_label, track_colour
+from vultus.output.domain import PALETTE, expression_label, fps_label, person_label, track_colour
 from vultus.shared.domain import BoundingBox, Expression, ExpressionReading, PersonObservation
 
 track_ids = st.integers(min_value=1, max_value=10**6)
@@ -34,3 +34,9 @@ def test_a_track_keeps_its_colour_and_colours_cycle_every_eight_ids(track_id: in
 
 def test_consecutive_track_ids_get_different_colours() -> None:
     assert len({track_colour(track_id) for track_id in range(1, 9)}) == 8
+
+
+def test_fps_label_has_one_decimal_or_dashes_before_a_rate() -> None:
+    assert fps_label(None) == "FPS --"
+    assert fps_label(29.84) == "FPS 29.8"
+    assert fps_label(30.0) == "FPS 30.0"
