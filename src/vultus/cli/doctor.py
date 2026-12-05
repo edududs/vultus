@@ -42,6 +42,7 @@ def monitors_status(probe: Callable[[], Sequence[MonitorInfo]] = monitors) -> st
     return (
         ", ".join(
             f"{monitor.number}: {monitor.width}x{monitor.height} at ({monitor.left}, {monitor.top})"
+            + (" primary" if monitor.primary else "")
             for monitor in probe()
         )
         or "none"

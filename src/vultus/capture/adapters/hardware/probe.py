@@ -22,6 +22,7 @@ class MonitorInfo:
     height: int
     left: int
     top: int
+    primary: bool
 
 
 def openable_cameras(limit: int = 5) -> list[CameraInfo]:
@@ -50,7 +51,14 @@ def monitors() -> list[MonitorInfo]:
     screen = mss.MSS()
     try:
         return [
-            MonitorInfo(number, monitor["width"], monitor["height"], monitor["left"], monitor["top"])
+            MonitorInfo(
+                number,
+                monitor["width"],
+                monitor["height"],
+                monitor["left"],
+                monitor["top"],
+                primary=bool(monitor.get("is_primary", False)),
+            )
             for number, monitor in enumerate(screen.monitors[1:], start=1)
         ]
     finally:

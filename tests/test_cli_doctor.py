@@ -90,6 +90,7 @@ def test_vlts_doctor_reports_this_machine_and_exits_0() -> None:
     assert lines["cameras"].startswith("0 (")
     assert "1: " in lines["monitors"]
     assert "2: " in lines["monitors"]
+    assert lines["monitors"].count(" primary") == 1  # DOC-03: this machine has exactly one primary monitor
     assert lines["capture exclusion"] == "available"
     assert not any(value.startswith("error:") for value in lines.values())
 
@@ -105,6 +106,11 @@ def test_cameras_read_index_and_size_or_none() -> None:
 def test_monitors_read_number_size_and_position_or_none() -> None:
     assert monitors_status(list) == "none"
     assert (
-        monitors_status(lambda: [MonitorInfo(1, 1920, 1080, -1920, 0), MonitorInfo(2, 1920, 1080, 0, 0)])
-        == "1: 1920x1080 at (-1920, 0), 2: 1920x1080 at (0, 0)"
+        monitors_status(
+            lambda: [
+                MonitorInfo(1, 1920, 1080, -1920, 0, primary=False),
+                MonitorInfo(2, 1920, 1080, 0, 0, primary=True),
+            ]
+        )
+        == "1: 1920x1080 at (-1920, 0), 2: 1920x1080 at (0, 0) primary"
     )
