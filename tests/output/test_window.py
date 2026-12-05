@@ -4,6 +4,7 @@ import ctypes
 import logging
 import time
 from collections.abc import Iterator
+from itertools import count
 
 import cv2
 import mss
@@ -227,3 +228,21 @@ def test_a_failed_exclusion_logs_one_warning_and_the_window_keeps_running(
     assert len(warnings) == 1
     assert "not Windows" in warnings[0].getMessage()
     assert signals == [SinkSignal.CONTINUE, SinkSignal.CONTINUE]
+
+
+def test_the_fps_overlay_shows_the_measured_rate() -> None:
+    screen = mss.MSS()
+    title = "Vultus rate"
+    ticks = count(0.0, 0.1)  # every clock reading is 100 ms after the previous one
+    window = LiveWindow(title=title, clock=lambda: next(ticks))
+    frame = Frame(0, 0.0, np.zeros((300, 400, 3), dtype=np.uint8))
+    try:
+        window.show(frame, nobody_in(frame))
+        before = grab_window(screen, title)[0:30, 0:100].copy()  # "FPS --"
+        window.show(frame, nobody_in(frame))
+        after = grab_window(screen, title)[0:30, 0:100]  # "FPS 10.0"
+    finally:
+        window.close()
+        screen.close()
+
+    assert np.abs(after.astype(int) - before.astype(int)).sum(axis=-1).astype(bool).sum() > 20

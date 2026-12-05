@@ -14,7 +14,8 @@ from tests.golden import GOLDEN_FRAMES, GOLDEN_HEIGHT, GOLDEN_WIDTH, golden_fram
 from vultus.cli import run as run_module
 from vultus.cli.app import app
 from vultus.cli.run import SourceKind, WindowOptions, window_options
-from vultus.shared.domain import Frame
+from vultus.output.domain import SinkSignal
+from vultus.shared.domain import Frame, SceneAnalysis
 
 runner = CliRunner()
 SUMMARY = re.compile(r"frames: (\d+)  fps: (\d+\.\d)\n")
@@ -224,8 +225,8 @@ def test_an_image_stays_on_screen_until_the_user_quits(golden_image: Path) -> No
         time.sleep(seconds)
         hwnd = find_own_window("Vultus")
         if hwnd is not None:  # no window any more: the run did not hold it; asserted below
-            ctypes.WinDLL("user32").PostMessageW(hwnd, 0x0102, ord("q"), 0)  # WM_CHAR
             pressed_at.append(time.perf_counter())
+            ctypes.WinDLL("user32").PostMessageW(hwnd, 0x0102, ord("q"), 0)  # WM_CHAR
 
     presser = threading.Thread(target=quit_after, args=(0.6,))
     presser.start()
@@ -235,7 +236,7 @@ def test_an_image_stays_on_screen_until_the_user_quits(golden_image: Path) -> No
 
     assert (code, out[: len("frames: 1  ")]) == (0, "frames: 1  ")
     assert pressed_at, "the window was gone before the user pressed q"
-    assert returned_at >= pressed_at[0]
+    assert 0 <= returned_at - pressed_at[0] < 0.5  # held until q, and q is what ended it
 
 
 @pytest.mark.heavy
@@ -251,3 +252,48 @@ def test_an_unknown_device_exits_1_naming_it(args: list[str], complaint: str) ->
 
     assert code == 1
     assert complaint in err
+
+
+class RecordingWindow:
+    """Stands in for `LiveWindow`: remembers how `vlts run` built it, shows nothing."""
+
+    built: list[dict[str, bool]] = []  # noqa: RUF012 - test-local registry
+
+    def __init__(self, *, exclude_from_capture: bool, paced: bool) -> None:
+        RecordingWindow.built.append({"exclude_from_capture": exclude_from_capture, "paced": paced})
+
+    def show(self, frame: Frame, analysis: SceneAnalysis) -> SinkSignal:
+        del frame, analysis
+        return SinkSignal.CONTINUE
+
+    def hold(self) -> None: ...
+
+    def close(self) -> None: ...
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("webcam", {"exclude_from_capture": False, "paced": False}),
+        ("video", {"exclude_from_capture": False, "paced": True}),
+        ("image", {"exclude_from_capture": False, "paced": False}),
+        ("screen", {"exclude_from_capture": True, "paced": False}),
+    ],
+)
+def test_run_builds_the_window_with_the_options_of_its_source(
+    golden_video: Path,
+    golden_image: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    source: str,
+    expected: dict[str, bool],
+) -> None:
+    RecordingWindow.built.clear()
+    monkeypatch.setattr(run_module, "LiveWindow", RecordingWindow)
+    for name in ("WebcamSource", "ScreenSource"):
+        monkeypatch.setattr(run_module, name, stand_in(name, []))
+    path = {"video": ["--path", str(golden_video)], "image": ["--path", str(golden_image)]}.get(source, [])
+
+    code, _, _ = vlts("--source", source, *path)
+
+    assert code == 0
+    assert RecordingWindow.built == [expected]
