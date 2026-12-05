@@ -36,6 +36,12 @@ def test_rejects_y1_not_below_y2(a: float, b: float, x1: float, width: float) ->
         BoundingBox(x1, max(a, b), x1 + width, min(a, b))
 
 
+@given(boxes())
+def test_rejects_corners_reversed_on_both_axes(box: BoundingBox) -> None:
+    with pytest.raises(InvalidBoundingBoxError):
+        BoundingBox(box.x2, box.y2, box.x1, box.y1)
+
+
 @given(boxes(), st.integers(min_value=0, max_value=3), non_finite)
 def test_rejects_any_non_finite_coordinate(box: BoundingBox, position: int, bad: float) -> None:
     values = [box.x1, box.y1, box.x2, box.y2]
