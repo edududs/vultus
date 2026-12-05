@@ -108,13 +108,15 @@ class ScriptedFaceDetector:
 
 
 class FixedFaceLandmarker:
-    """Returns the same landmarks (or `None`) for every face."""
+    """Returns the same landmarks (or `None`) for every face; remembers the faces it was asked about."""
 
     def __init__(self, landmarks: FaceLandmarks | None) -> None:
         self._landmarks = landmarks
+        self.faces: list[Face] = []
 
     def landmarks(self, frame: Frame, face: Face) -> FaceLandmarks | None:
-        del frame, face
+        del frame
+        self.faces.append(face)
         return self._landmarks
 
 
