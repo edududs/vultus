@@ -155,3 +155,20 @@ def test_hold_returns_when_the_user_quits() -> None:
         window.hold()
     finally:
         window.close()
+
+
+def test_hold_returns_at_once_when_the_user_already_quit() -> None:
+    title = "Vultus quit early"
+    window = LiveWindow(title=title)
+    frames = golden_frames(2)
+    try:
+        window.show(frames[0], nobody_in(frames[0]))
+        press(title, "q")
+        assert window.show(frames[1], nobody_in(frames[1])) is SinkSignal.STOP
+        started = time.perf_counter()
+        window.hold()
+        held = time.perf_counter() - started
+    finally:
+        window.close()
+
+    assert held < 0.5

@@ -37,11 +37,33 @@ class LiveWindow:
         self._annotator = FrameAnnotator()
         self._meter = FpsMeter()
         self._shown = False
+        self._stopped = False
         self._closed = False
         self._first_timestamp = 0.0
         self._first_shown_at = 0.0
 
     def show(self, frame: Frame, analysis: SceneAnalysis) -> SinkSignal:
+        signal = self._show(frame, analysis)
+        self._stopped = self._stopped or signal is SinkSignal.STOP
+        return signal
+
+    def hold(self) -> None:
+        """Keep showing the last frame until the user quits (a still image's run has ended).
+
+        Returns at once if the user already asked to stop, or nothing was ever shown.
+        """
+        if not self._shown or self._stopped or self._closed:
+            return
+        while self._visible() and signal_for_key(cv2.waitKey(_HOLD_POLL_MS)) is SinkSignal.CONTINUE:
+            pass
+
+    def close(self) -> None:
+        if self._shown and not self._closed and self._visible():
+            cv2.destroyWindow(self._title)
+            cv2.waitKey(1)
+        self._closed = True
+
+    def _show(self, frame: Frame, analysis: SceneAnalysis) -> SinkSignal:
         if self._closed or (self._shown and not self._visible()):
             return SinkSignal.STOP
         canvas = self._annotator.annotate(frame, analysis)
@@ -53,19 +75,6 @@ class LiveWindow:
         cv2.imshow(self._title, canvas)
         signal = signal_for_key(cv2.waitKey(1))
         return signal if self._visible() else SinkSignal.STOP
-
-    def hold(self) -> None:
-        """Keep showing the last frame until the user quits (a still image's run has ended)."""
-        if not self._shown or self._closed:
-            return
-        while self._visible() and signal_for_key(cv2.waitKey(_HOLD_POLL_MS)) is SinkSignal.CONTINUE:
-            pass
-
-    def close(self) -> None:
-        if self._shown and not self._closed and self._visible():
-            cv2.destroyWindow(self._title)
-            cv2.waitKey(1)
-        self._closed = True
 
     def _open(self, frame: Frame) -> None:
         cv2.namedWindow(self._title, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
