@@ -121,7 +121,7 @@ heavy — real model returns no detection on golden frames, and boxes on a webca
 3. **RUN-04** WHEN the person model is missing THEN `vlts run` SHALL print one warning ending with `run: vlts models pull person-yolox-tiny` and run without detection; WHEN `--no-detect` is given THEN no model SHALL be opened.
 4. **RUN-05** WHEN the detector fails to load (corrupt model) THEN `vlts run` SHALL print the error with the pull hint and exit 1, closing everything it opened.
 
-**Independent Test**: `vlts run --source video --path golden.mp4 --no-window --models-dir <tmp with synthetic model> --record out.mp4` draws the scripted boxes.
+**Independent Test**: `vlts run --source video --path golden.mp4 --no-window --record out.avi` with a synthetic model re-pinned in place of the person asset draws the scripted box (`tests/test_cli_run_people.py`).
 
 ---
 
@@ -167,11 +167,11 @@ heavy — real model returns no detection on golden frames, and boxes on a webca
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| MOD-01..10 | P1 models pull | Tasks T1–T2 | Pending |
-| GPU-01..04 | P1 GPU | Task T3 | Pending |
-| DET-01..06 | P1 detect | Tasks T4–T5 | Pending |
-| TRK-01, RUN-03..05 | P1 run | Tasks T6–T7 | Pending |
-| PERF-01 | P2 perf | Task T5 (heavy) | Pending |
+| MOD-01..10 | P1 models pull | Tasks T1–T2 | Implementing |
+| GPU-01..04 | P1 GPU | Task T3 | Implementing |
+| DET-01..06 | P1 detect | Tasks T4–T5 | Implementing |
+| TRK-01, RUN-03..05 | P1 run | Tasks T4, T6–T7 | Implementing |
+| PERF-01 | P2 perf | Task T5 (heavy) | Implementing (13.03 ms) |
 
 **Coverage:** 25 total, 25 mapped to tasks, 0 unmapped.
 

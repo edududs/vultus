@@ -11,7 +11,7 @@ flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimin
 ---
 
 **Design**: `.specs/features/m2-person-detection/design.md`
-**Status**: Draft (checkpoint 1)
+**Status**: Done (T1–T7 committed; Verifier next)
 
 ---
 
@@ -121,7 +121,7 @@ and `model_store` delegate; the architecture guard permits `vultus.shared.adapte
 ### T3: ONNX Runtime GPU at runtime
 
 **What**: `onnxruntime-gpu[cuda,cudnn]>=1.32` as a runtime dependency (out of `train`); `shared/adapters/onnx_runtime.py`
-(`inference_session`, `CUDA_FIRST`, `CPU_ONLY`, `OnnxSession`, `runtime_summary`, cached `preload_dlls`, quiet ORT
+(`model_session`, `CUDA_FIRST`, `CPU_ONLY`, `OnnxSession`, cached `preload_dlls`, quiet ORT
 logs, CPU-fallback warning); doctor `onnx runtime` + `models` lines; `tests/onnx_models.py` synthetic graph builder.
 **Where**: `pyproject.toml`, `uv.lock`, `shared/adapters/onnx_runtime.py`, `cli/doctor.py`, `tests/onnx_models.py`,
 `tests/shared/test_onnx_runtime.py`, `tests/test_cli_doctor.py`
@@ -205,18 +205,19 @@ model (heavy); heavy "no detection on golden frames" + PERF-01 benchmark (prints
 
 ### T7: People on screen in `vlts run` and doctor
 
-**What**: `vlts run` options `--no-detect`, `--models-dir`; pure `person_model_state`; detector opened in the
-`ExitStack`; missing model → one warning; corrupt model → exit 1.
+**What**: `vlts run` options `--no-detect`, `--models-dir`; `person_analysis(detect, models_dir, asset, providers)`
+(as built: replaces the planned `person_model_state`) opened before any source; missing model → one warning;
+corrupt model → exit 1. `cli/options.py` holds `INTERRUPTED` and `ModelsDir` (breaks the `run` ↔ `models` import cycle).
 **Where**: `src/vultus/cli/{run,doctor}.py`, `tests/test_cli_run.py`, `tests/test_cli_doctor.py`
 **Depends on**: T6
 **Requirement**: RUN-03..RUN-05, MOD-08 (run), GPU-04 (inference line)
 
 **Done when**:
 
-- [ ] `person_model_state`: disabled / missing (warning text ends with the pull hint) / present (path) — each branch
+- [x] `person_analysis`: disabled (opens nothing) / missing (one warning ending with the pull hint) / corrupt (raises) / present (people) — each branch
 - [ ] the pure `person_analysis(...)` factory, given an asset re-pinned to a synthetic model (`require_model` verifies hashes, so a synthetic file at the real asset's path reads `corrupt`), drives `vlts run`'s pipeline over the golden video into a `VideoFileSink`: recorded frames show the scripted box colour inside the box region and background elsewhere (L-004); CliRunner e2e with the real model is `heavy`
 - [ ] e2e: empty models dir → warning + exit 0; garbage model file → `vlts: error: …run: vlts models pull…`, exit 1
-- [ ] manual heavy: `vlts run --source webcam` shows a box + `#1` on the owner; FPS noted
+- [x] manual heavy (in memory, nothing written): webcam 1280×720, 90 frames → a person in 90/90, analysis median 17.6 ms, loop ~21 FPS incl. camera start-up
 - [ ] Gate: Heavy passes; `uv run poe coverage` ≥ 87 %
 
 **Tests**: CLI unit + e2e + heavy · **Gate**: heavy

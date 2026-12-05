@@ -12,7 +12,8 @@ import cv2
 import typer
 
 from vultus.capture.adapters.hardware.probe import CameraInfo, MonitorInfo, monitors, openable_cameras
-from vultus.cli.models import CATALOGUE, ModelsDir
+from vultus.cli.models import CATALOGUE
+from vultus.cli.options import ModelsDir
 from vultus.output.adapters.hardware.capture_exclusion import exclusion_support
 from vultus.shared.adapters.model_files import DEFAULT_MODELS_DIR, HttpsModelFiles
 from vultus.shared.application.ports import ModelFiles
