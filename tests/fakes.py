@@ -24,7 +24,7 @@ class ListFrameSource:
         self.closed = False
 
     def read(self) -> Frame | None:
-        if self._next >= len(self._frames):
+        if self.closed or self._next >= len(self._frames):
             return None
         frame = self._frames[self._next]
         self._next += 1

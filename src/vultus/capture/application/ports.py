@@ -10,8 +10,8 @@ class FrameSource(Protocol):
         """The next frame, or `None` once the source is exhausted.
 
         Frame indices strictly increase and timestamps never decrease. After the first `None`, every
-        later call returns `None`. A live source returns its most recent frame, never a stale one
-        (NFR-02).
+        later call returns `None`, and so does every call after `close()`. A live source returns its
+        most recent frame, never a stale one (NFR-02).
         """
         ...
 
