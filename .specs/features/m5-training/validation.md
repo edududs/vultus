@@ -1,86 +1,60 @@
 # M5 — Expression Training Validation
 
 **Date**: 2026-12-05
-**Spec**: `.specs/features/m5-training/spec.md` (as amended in `bb9c676`)
-**Diff range**: `483c0bc..bb9c676` (T1–T8 + fix round 1, branch `m5-training`)
+**Spec**: `.specs/features/m5-training/spec.md` (as amended in `bb9c676`; unchanged since)
+**Diff range**: `483c0bc..e5125ad` (T1–T8 + fix rounds 1–2, branch `m5-training`)
 **Verifier**: independent sub-agent (author ≠ verifier); every number below was re-run, not copied from `tasks.md`.
-**Iteration**: re-verification 1 of 3 (round 1 = `483c0bc..398d1a3`, history at the end)
+**Iteration**: re-verification 2 of 3 — final (round history at the end)
 
-## Verdict: ⚠️ FAIL (minor) — 2 low-severity survivors, everything else verified
+## Verdict: ✅ PASS (round 3, `e5125ad`)
 
-Fix round 1 killed all 5 round-1 survivors (M13, M15, M18, M20, M22) and the 6 new mutants aimed at it. Two new
-mutants survive, both on clauses the spec amendment made explicit:
+Every one of the 27 ACs is now pinned by a test of the code that decides it, the gate is green and the real run
+meets the target. Both round-2 survivors are now caught: M19 by Hypothesis properties on `is_better`, M26 by a
+check on the exact parity slice. One wiring residual is accepted and explained below. It is not an AC gap.
 
-- **M19**: the tie rule "first, on ties" (TRN-04).
-- **M26**: "the first" `min(256, |validation|)` samples (EXP-02).
-
-Neither changes the shipped model, the real-run metrics or any other AC. If the master accepts them as known gaps,
-this is PASS.
-
-## Gate Check (round 2)
+## Gate Check (round 3)
 
 | Gate | Command | Result |
 | ---- | ------- | ------ |
-| Quick | `uv run poe check` | exit 0 — ruff, format and pyright clean (0 errors); **368 passed, 14 deselected** |
-| Coverage | `uv run poe coverage` | **95.12 %** (floor 87 %) |
-| Heavy | `uv run poe heavy` | **14 passed** (48.2 s) — 4 new heavy tests |
+| Quick | `uv run poe check` | exit 0 — ruff, format and pyright clean (0 errors); **370 passed, 14 deselected** |
+| Coverage | `uv run poe coverage` | **95.13 %** (floor 87 %) |
+| Heavy | `uv run poe heavy` | **14 passed** (38.0 s) |
 
-There are 382 tests in all (round 1: 375), so +7 and none removed. The assertions changed in the fix round only got
-stricter: `predict` → `predict:N`, plus the "learned" and "best ≠ last" premises.
+There are 384 tests (round 2: 382), so +2 and none removed. The author's reported numbers match.
 
-## Re-check of the round-1 GAP ACs against the amended spec
+## Re-check of TRN-04 and EXP-02 (spec unchanged since `bb9c676`)
 
-| AC | Spec outcome (amended) | `file:line` — assertion | Result |
-| -- | ---------------------- | ----------------------- | ------ |
-| DAT-04 | agreement < 0.5 → fail naming the split | `tests/learning/test_ferplus_source.py:118` exactly 0.5 passes (`agreement == 0.5`); `:124` 1/3 → `match=r"agree on 0\.33 < 0\.5"`; `:107` split name | ✅ PASS (M15, M15b killed) |
-| TRN-03 | `w_c = (N/(K·n_c))^p` used to handle imbalance | `tests/learning/test_torch_trainer.py:93` — `weighted_loss(...).weight == class_weights(counts, p)`, absent class 0, smoothing kept; `src/vultus/learning/adapters/torch/trainer.py:101` uses it | ✅ PASS (M22, M25 killed) |
-| TRN-04 | best-validation epoch kept, **first on ties**; no test sample read through the port before export + parity (opening the `.npz` up front is allowed) | `test_torch_trainer.py:69`: learned (`best > 3·chance`), premise `last < best`, `summary == best`, `predict` accuracy `== best.val_accuracy`. Ordering: `tests/learning/test_use_cases.py:156` | ⚠️ GAP (minor): the tie clause is not discriminated, because the fixture has no tie at the maximum and M19 (`>` → `>=`) survives. It matters: the real run tied at 0.8829 (2813/3186) in epochs 44 and 56, and `>=` would have kept 56. The "read" wording now matches the code ✅ |
-| EXP-01 | input grey 0..255 → probabilities; normalisation + softmax in the graph | `test_torch_trainer.py:82` — `Deployable` output `== softmax(net((x/255 − 0.4)/0.2))`, independent formula; `:69` deployed accuracy == the trainer's validation accuracy (catches train/deploy skew); `:103` interface | ✅ PASS (M18, M23, M24 killed) |
-| EXP-02 | top-1 + 1e-4 on **the first** `min(256, |validation|)` samples | `test_use_cases.py:191` — `PARITY_SAMPLES == 256`, `"predict:256"` for 300 samples; `:156` `predict:3` for 3 | ⚠️ GAP (cosmetic): the count is pinned (M13 killed) but "first" is not; M26 (last 256) survives |
-| EVL-05 (amended) | folder run without `--test-path` warns; card's test split = "validation (no test set given)" | `tests/test_cli_learning.py:152` warning text + label in output; `:135` no warning when `--test-path` is given | ✅ PASS (M28 killed) |
-| Edge: `--device auto` fallback "says so" | warning when auto resolves to CPU | `test_cli_learning.py:186` (heavy, `CUDA_VISIBLE_DEVICES=-1`) exact warning | ✅ PASS (M27 killed) |
+| AC | Spec outcome | `file:line` — assertion | Result |
+| -- | ------------ | ----------------------- | ------ |
+| TRN-04 | best-validation epoch kept, **first on ties**; no test sample read through the port before export + parity | `tests/learning/test_training_values.py:115` `not is_better(a, a)` (tie keeps the earlier epoch); `:120` `is_better(c, b) == (c > b)`, antisymmetric; rule at `src/vultus/learning/domain/training.py:88`, used at `src/vultus/learning/adapters/torch/trainer.py:134`; `tests/learning/test_torch_trainer.py:69` best ≠ last, kept weights = best; ordering `tests/learning/test_use_cases.py:157` | ✅ PASS |
+| EXP-02 | top-1 + 1e-4 on **the first** `min(256, |validation|)` samples | `test_use_cases.py:192`: 256 happy + 44 neutral, `np.array_equal(seen, materialise(validation).images[:256])` (`:207`); `predict:3` for 3 samples `:157`; tolerance/top-1 `:103`, `:107`, `:112` | ✅ PASS |
 
-**Tally (round 2)**: 27 ACs: **25 PASS, 2 GAP** (TRN-04 tie clause, EXP-02 "first"). The other 22 ACs keep their
-round-1 evidence (table below, line numbers updated to `bb9c676`).
+**Tally (round 3)**: 27 ACs: **27 PASS, 0 GAP**.
 
-## Discrimination Sensor — round 2
+## Discrimination Sensor — round 3
 
-Same method as round 1: copy to scratch, mutate, run the full fast suite, run heavy if the mutant survives, copy
-back. `git status --short` was empty at the end.
+Same safe copy/restore. `git status --short` was empty afterwards.
 
 | # | File | Mutation | Killed by | Result |
 | - | ---- | -------- | --------- | ------ |
-| M13 | `application/training.py:23` | `PARITY_SAMPLES` 256 → 1 | `test_use_cases.py:156` | ✅ killed (fast) |
-| M15 | `adapters/ferplus.py:41` | `MIN_AGREEMENT` 0.5 → 0.2 | `test_ferplus_source.py:124` | ✅ killed (fast) |
-| M15b | `adapters/ferplus.py:182` | `<` → `<=` (exactly 0.5 refused) | `test_ferplus_source.py:118` | ✅ killed (fast) |
-| M18 | `adapters/torch/network.py:55` | `/255` removed from the exported graph | `test_torch_trainer.py:69` | ✅ killed (heavy) |
-| M19 | `adapters/torch/trainer.py:133` | best epoch `>` → `>=` (last of equals) | — | ❌ **survived** |
-| M20 | `adapters/torch/trainer.py:137` | `load_state_dict(best_state)` removed | `test_torch_trainer.py:69` | ✅ killed (heavy) |
-| M22 | `adapters/torch/trainer.py:56` | class weights dropped from the loss | `test_torch_trainer.py:93` | ✅ killed (heavy) |
-| M23 | `adapters/torch/trainer.py:138` | deployed `std` ≠ training `std` (×2) | `test_torch_trainer.py:69` | ✅ killed (heavy) |
-| M24 | `adapters/torch/trainer.py:98` | mean/std measured on 0..255, training on 0..1 | `test_torch_trainer.py:69` | ✅ killed (heavy) |
-| M25 | `adapters/torch/trainer.py:56` | label smoothing dropped | `test_torch_trainer.py:93` | ✅ killed (heavy) |
-| M26 | `application/training.py:77` | parity on the last 256, not the first | — | ❌ **survived** |
-| M27 | `cli/learning.py:230` | auto-fallback warning keyed on `CPU` instead of `AUTO` | `test_cli_learning.py:186` | ✅ killed (heavy) |
-| M28 | `cli/learning.py:232` | no-test-path warning condition inverted | `test_cli_learning.py:135` | ✅ killed (heavy) |
+| M19a | `domain/training.py:91` | `is_better`: `>` → `>=` | `test_training_values.py:115` | ✅ killed (fast) |
+| M19b | `adapters/torch/trainer.py:134` | trainer skips `is_better` and inlines `accuracy >= best_accuracy` | — | ⚠️ survived (accepted residual) |
+| M19c | `adapters/torch/trainer.py:134` | `is_better` arguments swapped | `test_torch_trainer.py:55` (no epoch ever kept → `TrainingSummary` refuses `best_epoch 0`) | ✅ killed (heavy) |
+| M26 | `application/training.py:77` | parity on the last 256 | `test_use_cases.py:192` | ✅ killed (fast) |
+| M26b | `application/training.py:77` | parity slice off by one (`[1:257]`) | `test_use_cases.py:157` | ✅ killed (fast) |
 
-**Result**: 11 of 13 killed (3 by the fast suite, 8 only by heavy), 2 survived. Round-1 mutants M01–M12, M14, M16,
-M17 and M21 hit code the fix round did not touch. Counting them, 28 of 30 distinct mutants are killed.
+**Result**: 4 of 5 killed. Over all three rounds, 33 distinct mutants were injected and 32 are killed.
 
-## Remaining Gaps → Fix Tasks
+**Accepted residual (M19b)**. The tie rule lives in a tested pure function and the trainer calls it
+(`trainer.py:134`, checked by reading the code). A future edit that bypasses it with an inline `>=` would go
+unnoticed, because no torch fixture ties at the maximum. Pinning that would take a heavy fixture with a forced tie,
+which costs more than the risk is worth. Recommended action: none. If the master wants it closed, inject the
+selection rule into the trainer, or add a fast test that the trainer's module refers to `is_better`.
 
-1. **TRN-04 tie rule (M19)**. `src/vultus/learning/adapters/torch/trainer.py:133`. *Fix:* move the
-   checkpoint choice into a pure function (e.g. `best_epoch(reports) -> EpochReport`, first of equals) in
-   `learning.domain`. Give it a Hypothesis/fast test with ties, and have the trainer use it. Or add a heavy case where
-   two epochs tie. — Minor (the real run did tie)
-2. **EXP-02 "first" samples (M26)**. `src/vultus/learning/application/training.py:77`;
-   `tests/learning/test_use_cases.py:191`. *Fix:* give the 300 validation samples distinct shades and log or assert
-   that `predict` received `validation.images[:256]`, or drop "first" from the AC. — Cosmetic
+## Real Run (RUN-01) — still valid at `e5125ad`
 
-## Real Run (RUN-01) — still valid at `bb9c676`
-
-The fix round's `src/` changes are a behaviour-preserving extraction (`weighted_loss`, whose weight buffer is moved
-to the device with the module) and two CLI warnings. Re-run at HEAD, `vlts evaluate` still gives accuracy 0.8738 /
+The fix rounds' `src/` changes are behaviour-preserving extractions (`weighted_loss`, whose weight buffer moves to the
+device with the module, and `is_better`, which is the same strict `>`) plus two CLI warnings. Re-run at HEAD, `vlts evaluate` still gives accuracy 0.8738 /
 balanced 0.7786 / macro F1 0.7872, and the file hash is still `4ffd22b7…`.
 
 | Check | Evidence | Result |
@@ -107,7 +81,7 @@ balanced 0.7786 / macro F1 0.7872, and the file hash is still `4ffd22b7…`.
 | surprise | 0.8908 | 0.9066 | 0.8986 | 396 |
 | neutral | 0.8769 | 0.8890 | 0.8829 | 1090 |
 
-## Acceptance Criteria — full evidence (line numbers at `bb9c676`)
+## Acceptance Criteria — full evidence (line numbers at `e5125ad`)
 
 | AC | `file:line` — assertion | Result |
 | -- | ----------------------- | ------ |
@@ -123,28 +97,40 @@ balanced 0.7786 / macro F1 0.7872, and the file hash is still `4ffd22b7…`.
 | TRN-01 | `tests/test_architecture.py:148`; `test_cli_learning.py:29` (`[]` heavy modules after `--help`/`--version`) | ✅ |
 | TRN-02 | `test_torch_trainer.py:55` `np.array_equal` of ONNX outputs | ✅ |
 | TRN-03 | `test_split.py:77`, `:86`, `:93`; `test_torch_trainer.py:93` | ✅ |
-| TRN-04 | `test_torch_trainer.py:69`; `test_use_cases.py:156`, `:205` | ⚠️ tie clause (M19) |
+| TRN-04 | `test_training_values.py:115`, `:120`; `test_torch_trainer.py:69`; `test_use_cases.py:157`, `:210` | ✅ |
 | EXP-01 | `test_torch_trainer.py:82`, `:103`; `test_onnx_and_store.py:54` | ✅ |
-| EXP-02 | `test_use_cases.py:102`, `:106`, `:111`, `:191`, `:205` | ⚠️ "first" (M26) |
-| EXP-03 | `test_model_card.py:52`, `:83`; `test_use_cases.py:170`; `test_torch_trainer.py:127` sha256 of the file | ✅ |
+| EXP-02 | `test_use_cases.py:103`, `:107`, `:112`, `:192`, `:210` | ✅ |
+| EXP-03 | `test_model_card.py:52`, `:83`; `test_use_cases.py:171`; `test_torch_trainer.py:127` sha256 of the file | ✅ |
 | EXP-04 | `test_model_card.py:148` | ✅ |
 | EVL-01..02 | `test_metrics.py:21`, `:39`, `:54`, `:68` | ✅ |
 | EVL-03 | `test_cli_learning.py:62`, `:79` | ✅ |
-| EVL-04 | `test_use_cases.py:63`; `test_cli_learning.py:98` | ✅ |
-| EVL-05 | `test_use_cases.py:170`; `test_cli_learning.py:135`, `:152` | ✅ |
+| EVL-04 | `test_use_cases.py:64`; `test_cli_learning.py:98` | ✅ |
+| EVL-05 | `test_use_cases.py:171`; `test_cli_learning.py:135`, `:152` | ✅ |
 | RUN-01 | real-run section above | ✅ |
 
-## Rules & Code Quality (re-checked over `483c0bc..bb9c676`)
+## Rules & Code Quality (re-checked over `483c0bc..e5125ad`)
 
 - Vendor SDKs appear only in `*/adapters/` and `cli/` (architecture guard green).
 - No `Any`.
 - No emotion/feeling/sentiment in the added lines.
 - No data or weights tracked.
-- No AI trailer in any commit message, `bb9c676` included.
+- No AI trailer in any commit message, `bb9c676` and `e5125ad` included.
 - The fix round touched only the files its gaps needed. `weighted_loss` is a small, tested seam rather than a new
   abstraction.
 
 ---
+
+## History — round 2 (`483c0bc..bb9c676`, recorded in `11f35d9`)
+
+- **Verdict**: ⚠️ FAIL (minor).
+- **Gate**: check exit 0, 368 passed. Coverage 95.12 %. Heavy 14/14.
+- **ACs**: 25 PASS, 2 GAP.
+- **Sensor**: 11 of 13 killed.
+  - Fix round 1 killed all five round-1 survivors (M13, M15, M18, M20, M22), plus M15b, M23–M25, M27 and M28.
+  - Survivors: M19 (tie rule `>` → `>=`; the fixture had no tie at the maximum, though the real run tied in epochs
+    44 and 56) and M26 (parity on the last 256 instead of the first).
+- **Spec amendments in `bb9c676`**: TRN-04 (first on ties; "read" means through the port), EXP-02
+  (`min(256, |validation|)`), EVL-05 (warn without `--test-path`).
 
 ## History — round 1 (`483c0bc..398d1a3`, recorded in `dca8dc6`)
 
