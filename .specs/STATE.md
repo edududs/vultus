@@ -14,7 +14,7 @@
 - **Status**: active
 
 ### AD-002
-- **Decision**: Runtime dependencies are permissive only (MIT/BSD/Apache); no Ultralytics/AGPL. Datasets and trained weights are never committed; pretrained models come via `vlts models pull` (URL + SHA-256).
+- **Decision**: Runtime dependencies are permissive only (MIT/BSD/Apache); no Ultralytics/AGPL. Datasets and trained weights are never committed; pretrained models come via `vlts models pull` (URL + SHA-256), declared as `shared.domain.ModelAsset`. One OpenCV (`opencv-python`) and one ORT (`onnxruntime-gpu`): third-party pins on `opencv-contrib-python`/`onnxruntime` are dropped via `[tool.uv] override-dependencies` (never-true marker).
 - **Reason**: MIT repo must stay MIT; image rights of public datasets are unclear.
 - **Trade-off**: Lose Ultralytics' DX; users must download/train locally.
 - **Scope**: all dependencies, `models/`, `data/`
@@ -38,7 +38,7 @@
 - **Status**: active
 
 ### AD-005
-- **Decision**: All inference runs on ONNX Runtime (CUDA EP, CPU fallback). PyTorch is used only for training, inside `learning/adapters`. One CUDA major for both: **CUDA 13** (`onnxruntime-gpu` 1.32 needs cu13 runtime/cuDNN → torch from the `cu130` index; amended 2026-12-05 by M5).
+- **Decision**: All inference runs on ONNX Runtime (CUDA EP, CPU fallback). PyTorch is used only for training, inside `learning/adapters`. Exceptions named in AD-006: YuNet (OpenCV DNN) and MediaPipe (own runtime). One CUDA major for both: **CUDA 13** (`onnxruntime-gpu` 1.32 needs cu13 runtime/cuDNN → torch from the `cu130` index; amended 2026-12-05 by M5).
 - **Reason**: One fast, light runtime for every model; production-style export flow.
 - **Trade-off**: Export step; torch still a (dev/train) dependency.
 - **Scope**: `tracking`, `face`, `learning`
@@ -88,12 +88,12 @@
 ### AD-011
 - **Decision**: Process: a **project master** session owns PROJECT/STATE and validates; each milestone gets its own **milestone master** chat that runs tlc-spec-driven (design → tasks → execute → verifier) and spawns its own sub-agents; checkpoints = design+tasks approval and post-Verifier review (via SendMessage). Parallel lanes use git worktrees. One Conventional Commit per task; only the project master pushes (authorized). The owner is asked only genuinely new, non-deducible questions. Continuity via `## Handoff
 
-- **Feature**: M0 done (main pushed; history rewritten 2026-12-05 to drop AI trailers). Lanes: A `m1-capture` (`../vultus-m1`), B `m5-training` (`../vultus-m5`)
-- **Phase / Task**: M1 + M5 checkpoint 1 approved → Execute
-- **Completed**: M0
+- **Feature**: M0, M1 merged (main). Lanes: B `m5-training` (`../vultus-m5`, at checkpoint 2 soon); A `m2-person` (`../vultus-m2`); C `m4-face` (`../vultus-m4`)
+- **Phase / Task**: M2 + M4 Specify; M5 Verifier
+- **Completed**: M0, M1
 - **In-progress**: none in this session
-- **Next step**: wait for checkpoint 2 of M1/M5; merge (expect pyproject/uv.lock/cli/app.py conflicts → re-run `uv lock`); after M1 merges open lane C (M4) and M2 (M2 promotes `onnxruntime-gpu` from the `train` extra to a runtime dep)
+- **Next step**: M5 checkpoint 2 → merge; M2 task 1 (`models pull`) → merge early, tell M4; M2/M4 checkpoint 1 review; then M3 (lane A), M6 after M3+M4+M5
 - **Blockers**: none
-- **Deferred (from M0)**: iou clamp is dead code (kept as guard); M6 may add `ExpressionPrediction → ExpressionReading` helper in face domain
+- **Deferred**: iou clamp is dead code (kept as guard); M6 may add `ExpressionPrediction → ExpressionReading` helper; `vlts doctor` camera probe prints an OpenCV `[WARN] can't capture by index` on stderr (cosmetic); DPI scaling ≠ 100 % untested (documented in M1)
 - **Uncommitted files**: none
 - **Branch**: main
