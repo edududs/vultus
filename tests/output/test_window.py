@@ -1,0 +1,157 @@
+"""OUT-01, OUT-02, OUT-04, EXC-01..03, TST-02 (heavy part): the live window needs a display."""
+
+import ctypes
+import time
+from collections.abc import Iterator
+
+import cv2
+import mss
+import numpy as np
+import pytest
+
+from tests.output.test_frame_sink_contract import FrameSinkContract, golden_frames, nobody_in
+from vultus.output.adapters.hardware.capture_exclusion import (
+    WDA_EXCLUDEFROMCAPTURE,
+    WDA_NONE,
+    display_affinity,
+    exclude_from_capture,
+    find_own_window,
+)
+from vultus.output.adapters.hardware.window import LiveWindow
+from vultus.output.application.ports import FrameSink
+from vultus.output.domain import SinkSignal
+from vultus.shared.domain import Frame
+
+pytestmark = pytest.mark.heavy
+
+MAGENTA = (255, 0, 255)
+WM_CHAR = 0x0102
+
+
+def magenta_frame(index: int = 0, timestamp: float = 0.0) -> Frame:
+    return Frame(index, timestamp, np.full((300, 400, 3), MAGENTA, dtype=np.uint8))
+
+
+def press(title: str, key: str) -> None:
+    hwnd = find_own_window(title)
+    assert hwnd is not None
+    ctypes.WinDLL("user32").PostMessageW(hwnd, WM_CHAR, ord(key), 0)
+
+
+class TestLiveWindowContract(FrameSinkContract):
+    @pytest.fixture
+    def sink(self) -> Iterator[FrameSink]:
+        window = LiveWindow(title="Vultus contract")
+        yield window
+        window.close()
+
+
+@pytest.mark.parametrize(("exclude", "affinity"), [(True, WDA_EXCLUDEFROMCAPTURE), (False, WDA_NONE)])
+def test_affinity_is_set_only_when_asked(exclude: bool, affinity: int) -> None:  # noqa: FBT001
+    title = f"Vultus affinity {exclude}"
+    window = LiveWindow(title=title, exclude_from_capture=exclude)
+    try:
+        window.show(magenta_frame(), nobody_in(magenta_frame()))
+
+        assert display_affinity(title) == affinity
+    finally:
+        window.close()
+
+
+@pytest.mark.parametrize("exclude", [True, False])
+def test_an_excluded_window_is_missing_from_a_screen_grab(exclude: bool) -> None:  # noqa: FBT001
+    screen = mss.MSS()  # DPI-aware before the window exists, so both agree on pixel coordinates
+    title = f"Vultus grab {exclude}"
+    window = LiveWindow(title=title, exclude_from_capture=exclude)
+    try:
+        window.show(magenta_frame(), nobody_in(magenta_frame()))
+        cv2.setWindowProperty(title, cv2.WND_PROP_TOPMOST, 1)
+        cv2.moveWindow(title, 100, 100)
+        for _ in range(20):
+            cv2.waitKey(10)
+        x, y, width, height = cv2.getWindowImageRect(title)
+        shot = screen.grab(
+            {"left": x + width // 4, "top": y + height // 4, "width": width // 2, "height": height // 2}
+        )
+        grabbed = np.frombuffer(shot.bgra, dtype=np.uint8).reshape(shot.height, shot.width, 4)[..., :3]
+        magenta_share = float(np.all(np.abs(grabbed.astype(int) - MAGENTA) < 40, axis=-1).mean())
+    finally:
+        window.close()
+        screen.close()
+
+    if exclude:
+        assert magenta_share < 0.1
+    else:
+        assert magenta_share > 0.9
+
+
+def test_exclusion_reports_a_missing_window_instead_of_raising() -> None:
+    assert (
+        exclude_from_capture("no Vultus window has this title")
+        == "window 'no Vultus window has this title' not found"
+    )
+
+
+def test_a_paced_window_holds_a_frame_until_it_is_due() -> None:
+    window = LiveWindow(title="Vultus paced", paced=True)
+    try:
+        window.show(magenta_frame(0, 0.0), nobody_in(magenta_frame(0, 0.0)))
+        started = time.perf_counter()
+        window.show(magenta_frame(1, 0.2), nobody_in(magenta_frame(1, 0.2)))
+        waited = time.perf_counter() - started
+    finally:
+        window.close()
+
+    assert waited >= 0.18
+
+
+def test_a_live_window_never_waits_for_timestamps() -> None:
+    window = LiveWindow(title="Vultus live")
+    try:
+        window.show(magenta_frame(0, 0.0), nobody_in(magenta_frame(0, 0.0)))
+        started = time.perf_counter()
+        window.show(magenta_frame(1, 5.0), nobody_in(magenta_frame(1, 5.0)))
+        waited = time.perf_counter() - started
+    finally:
+        window.close()
+
+    assert waited < 1.0
+
+
+@pytest.mark.parametrize("key", ["q", "Q", "\x1b"])
+def test_a_stop_key_stops(key: str) -> None:
+    title = "Vultus keys"
+    window = LiveWindow(title=title)
+    frames = golden_frames(2)
+    try:
+        assert window.show(frames[0], nobody_in(frames[0])) is SinkSignal.CONTINUE
+        press(title, key)
+        assert window.show(frames[1], nobody_in(frames[1])) is SinkSignal.STOP
+    finally:
+        window.close()
+
+
+def test_closing_the_window_stops() -> None:
+    title = "Vultus closed"
+    window = LiveWindow(title=title)
+    frames = golden_frames(2)
+    try:
+        window.show(frames[0], nobody_in(frames[0]))
+        cv2.destroyWindow(title)  # what the close button does
+        cv2.waitKey(1)
+
+        assert window.show(frames[1], nobody_in(frames[1])) is SinkSignal.STOP
+    finally:
+        window.close()
+
+
+def test_hold_returns_when_the_user_quits() -> None:
+    title = "Vultus hold"
+    window = LiveWindow(title=title)
+    frame = golden_frames(1)[0]
+    try:
+        window.show(frame, nobody_in(frame))
+        press(title, "q")
+        window.hold()
+    finally:
+        window.close()
