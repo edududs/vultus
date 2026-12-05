@@ -126,7 +126,7 @@ logs, CPU-fallback warning); doctor `onnx runtime` + `models` lines; `tests/onnx
 **Where**: `pyproject.toml`, `uv.lock`, `shared/adapters/onnx_runtime.py`, `cli/doctor.py`, `tests/onnx_models.py`,
 `tests/shared/test_onnx_runtime.py`, `tests/test_cli_doctor.py`
 **Depends on**: T2
-**Requirement**: GPU-01..GPU-04 (doctor `inference` line lands in T7)
+**Requirement**: GPU-01..GPU-04 (incl. the doctor `inference` line: a real session on the person model; `runtime_summary` dropped — doctor's `onnx runtime` line already reports version + providers)
 
 **Done when**:
 
@@ -204,7 +204,7 @@ model (heavy); heavy "no detection on golden frames" + PERF-01 benchmark (prints
 ### T7: People on screen in `vlts run` and doctor
 
 **What**: `vlts run` options `--no-detect`, `--models-dir`; pure `person_model_state`; detector opened in the
-`ExitStack`; missing model → one warning; load failure → exit 1; doctor `inference` line.
+`ExitStack`; missing model → one warning; corrupt model → exit 1.
 **Where**: `src/vultus/cli/{run,doctor}.py`, `tests/test_cli_run.py`, `tests/test_cli_doctor.py`
 **Depends on**: T6
 **Requirement**: RUN-03..RUN-05, MOD-08 (run), GPU-04 (inference line)
@@ -212,9 +212,8 @@ model (heavy); heavy "no detection on golden frames" + PERF-01 benchmark (prints
 **Done when**:
 
 - [ ] `person_model_state`: disabled / missing (warning text ends with the pull hint) / present (path) — each branch
-- [ ] e2e (CliRunner, `--no-window`, golden video, `--models-dir` with the synthetic model at the asset path, `--record`): exit 0, frames counted; recorded frames show the scripted box colour inside the box region and background elsewhere (L-004)
+- [ ] the pure `person_analysis(...)` factory, given an asset re-pinned to a synthetic model (`require_model` verifies hashes, so a synthetic file at the real asset's path reads `corrupt`), drives `vlts run`'s pipeline over the golden video into a `VideoFileSink`: recorded frames show the scripted box colour inside the box region and background elsewhere (L-004); CliRunner e2e with the real model is `heavy`
 - [ ] e2e: empty models dir → warning + exit 0; garbage model file → `vlts: error: …run: vlts models pull…`, exit 1
-- [ ] doctor `inference` line: `not checked: run: vlts models pull person-yolox-tiny` without model; active providers with the synthetic model
 - [ ] manual heavy: `vlts run --source webcam` shows a box + `#1` on the owner; FPS noted
 - [ ] Gate: Heavy passes; `uv run poe coverage` ≥ 87 %
 

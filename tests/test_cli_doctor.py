@@ -3,9 +3,12 @@
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 from typer.testing import CliRunner
 
+from tests.fakes import InMemoryModelFiles
+from tests.onnx_models import end2end_detector, install
 from vultus.capture.adapters.hardware.probe import CameraInfo, MonitorInfo
 from vultus.cli.app import app
 from vultus.cli.doctor import (
@@ -13,11 +16,17 @@ from vultus.cli.doctor import (
     PROBES,
     cameras_status,
     exclusion_status,
+    inference_status,
+    model_probes,
+    models_status,
     monitors_status,
     onnx_runtime_status,
     report,
 )
 from vultus.output.adapters.hardware.capture_exclusion import exclusion_support
+from vultus.shared.adapters.onnx_runtime import CPU_ONLY, model_session
+from vultus.shared.domain import AssetStatus, ModelAsset, ModelCatalogue
+from vultus.tracking.adapters.models import PERSON_DETECTOR
 
 
 def broken() -> str:
@@ -86,7 +95,7 @@ def test_vlts_doctor_reports_this_machine_and_exits_0() -> None:
 
     assert result.exit_code == 0
     lines = {line[:LABEL_WIDTH].strip(): line[LABEL_WIDTH:] for line in result.stdout.splitlines()}
-    assert set(lines) == {label for label, _ in PROBES}
+    assert set(lines) == {label for label, _ in (*PROBES, *model_probes(Path("models")))}
     assert lines["cameras"].startswith("0 (")
     assert "1: " in lines["monitors"]
     assert "2: " in lines["monitors"]
@@ -95,6 +104,8 @@ def test_vlts_doctor_reports_this_machine_and_exits_0() -> None:
         " at (0, 0) primary" in lines["monitors"]
     )  # ...the one at the origin, as Windows defines the primary
     assert lines["capture exclusion"] == "available"
+    assert lines["models"] == "person-yolox-tiny present"  # needs `vlts models pull` (heavy prerequisite)
+    assert lines["inference"].startswith("CUDAExecutionProvider")  # GPU-04: CUDA really loads on the 4050
     assert not any(value.startswith("error:") for value in lines.values())
 
 
@@ -117,3 +128,43 @@ def test_monitors_read_number_size_and_position_or_none() -> None:
         )
         == "1: 1920x1080 at (-1920, 0), 2: 1920x1080 at (0, 0) primary"
     )
+
+
+def asset(name: str) -> ModelAsset:
+    return ModelAsset(name, f"https://example.org/{name}.onnx", "a" * 64, f"{name}.onnx", "MIT")
+
+
+def test_models_read_each_name_and_status() -> None:
+    catalogue = ModelCatalogue((asset("person"), asset("face"), asset("marks")))
+    files = InMemoryModelFiles({"person": AssetStatus.PRESENT, "face": AssetStatus.CORRUPT})
+
+    assert models_status(catalogue, files) == "person present, face corrupt, marks missing"
+
+
+def test_the_model_probes_follow_the_library_probes() -> None:
+    assert [label for label, _ in model_probes(Path("models"))] == ["models", "inference"]
+
+
+def test_inference_without_the_person_model_says_how_to_get_it(tmp_path: Path) -> None:
+    probes = dict(model_probes(tmp_path))
+
+    assert probes["inference"]() == "not checked: run: vlts models pull person-yolox-tiny"
+
+
+def test_inference_reads_the_providers_the_session_really_uses(tmp_path: Path) -> None:
+    pinned = install(
+        PERSON_DETECTOR, tmp_path, end2end_detector(64, np.zeros((0, 5), np.float32), np.zeros(0, np.int64))
+    )
+
+    assert inference_status(lambda: model_session(pinned, tmp_path, CPU_ONLY)) == "CPUExecutionProvider"
+
+
+def test_a_corrupt_person_model_is_an_error_line_with_the_pull_hint(tmp_path: Path) -> None:
+    path = PERSON_DETECTOR.path_in(tmp_path)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"not the pinned model")
+
+    [line] = report([model_probes(tmp_path)[1]])
+
+    assert line.startswith("inference".ljust(LABEL_WIDTH) + "error: model person-yolox-tiny")
+    assert line.endswith("run: vlts models pull person-yolox-tiny")

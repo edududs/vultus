@@ -10,6 +10,8 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "mss>=10.2.0",
     "numpy>=2.5.5",
+    # CUDA 13 runtime + cuDNN 9 come as NVIDIA wheels, loaded by onnxruntime.preload_dlls() (AD-005)
+    "onnxruntime-gpu[cuda,cudnn]>=1.32",
     "opencv-python>=5.1.0.95",
     "typer>=0.29.3",
 ]
@@ -20,7 +22,6 @@ vlts = "vultus.cli.app:main"
 [project.optional-dependencies]
 train = [
     "onnx>=1.23.2",
-    "onnxruntime-gpu>=1.32",
     "onnxscript>=0.7.2",
     "pyarrow>=26.0.1",
     "torch>=2.14.1",
