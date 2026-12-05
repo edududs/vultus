@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "promote_threshold": 2,
+  "window_days": 45,
+  "quarantine_threshold": 2,
+  "next_id": 6,
+  "lessons": [
+    {
+      "id": "L-001",
+      "key": "surviving_mutant::when the spec gives a worked example a size a limit drive the real adapter call site with an input that triggers it testing only the pure helper leaves the wiring unpinned",
+      "text": "When the spec gives a worked example (a size, a limit), drive the real adapter call site with an input that triggers it; testing only the pure helper leaves the wiring unpinned.",
+      "signal": "surviving_mutant",
+      "scope": "adapters",
+      "status": "candidate",
+      "features": [
+        "m1-capture"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "Q14 window.py:81 (adapters)"
+      ],
+      "created": "2026-12-05T22:20:44Z",
+      "last_seen": "2026-12-05T22:20:44Z"
+    },
+    {
+      "id": "L-002",
+      "key": "surviving_mutant::extract option to behaviour decisions in the cli composition root into pure injectable functions and test them plus one end to end wiring test",
+      "text": "Extract option-to-behaviour decisions in the CLI composition root into pure, injectable functions and test them, plus one end-to-end wiring test.",
+      "signal": "surviving_mutant",
+      "scope": "cli",
+      "status": "candidate",
+      "features": [
+        "m1-capture"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M1 validation P01-P06 (cli)"
+      ],
+      "created": "2026-12-05T22:20:44Z",
+      "last_seen": "2026-12-05T22:20:44Z"
+    },
+    {
+      "id": "L-003",
+      "key": "surviving_mutant::assert which item carries a flag or value identity not only how many do",
+      "text": "Assert which item carries a flag or value (identity), not only how many do.",
+      "signal": "surviving_mutant",
+      "scope": "tests",
+      "status": "candidate",
+      "features": [
+        "m1-capture"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "Q09 probe.py:60 (tests)"
+      ],
+      "created": "2026-12-05T22:20:45Z",
+      "last_seen": "2026-12-05T22:20:45Z"
+    },
+    {
+      "id": "L-004",
+      "key": "spec_precision_gap::prove something is absent by comparing with the expected background not by the absence of a marker colour a blackout would also pass",
+      "text": "Prove something is absent by comparing with the expected background, not by the absence of a marker colour (a blackout would also pass).",
+      "signal": "spec_precision_gap",
+      "scope": "tests",
+      "status": "candidate",
+      "features": [
+        "m1-capture"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "Q13 test_multi_monitor.py:85 (tests)"
+      ],
+      "created": "2026-12-05T22:20:45Z",
+      "last_seen": "2026-12-05T22:20:45Z"
+    },
+    {
+      "id": "L-005",
+      "key": "surviving_mutant::timing behaviour is tested with an injected clock never wall time or sleeps assertions read shared state thread safely",
+      "text": "Timing behaviour is tested with an injected clock, never wall time or sleeps; assertions read shared state thread-safely.",
+      "signal": "surviving_mutant",
+      "scope": "tests",
+      "status": "candidate",
+      "features": [
+        "m1-capture"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M1 validation timing rows (tests)"
+      ],
+      "created": "2026-12-05T22:20:45Z",
+      "last_seen": "2026-12-05T22:20:45Z"
+    }
+  ]
+}
