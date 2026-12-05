@@ -1,6 +1,7 @@
 """OUT-01, OUT-02, OUT-04, EXC-01..03, TST-02 (heavy part): the live window needs a display."""
 
 import ctypes
+import logging
 import time
 from collections.abc import Iterator
 
@@ -10,6 +11,7 @@ import numpy as np
 import pytest
 
 from tests.output.test_frame_sink_contract import FrameSinkContract, golden_frames, nobody_in
+from vultus.output.adapters.hardware import window as window_module
 from vultus.output.adapters.hardware.capture_exclusion import (
     WDA_EXCLUDEFROMCAPTURE,
     WDA_NONE,
@@ -19,8 +21,8 @@ from vultus.output.adapters.hardware.capture_exclusion import (
 )
 from vultus.output.adapters.hardware.window import LiveWindow
 from vultus.output.application.ports import FrameSink
-from vultus.output.domain import SinkSignal
-from vultus.shared.domain import Frame
+from vultus.output.domain import SinkSignal, track_colour
+from vultus.shared.domain import BoundingBox, Frame, PersonObservation, SceneAnalysis
 
 pytestmark = pytest.mark.heavy
 
@@ -172,3 +174,56 @@ def test_hold_returns_at_once_when_the_user_already_quit() -> None:
         window.close()
 
     assert held < 0.5
+
+
+def grab_window(screen: mss.MSS, title: str) -> np.ndarray:
+    """What the screen shows inside the window's image area (BGR)."""
+    cv2.setWindowProperty(title, cv2.WND_PROP_TOPMOST, 1)
+    cv2.moveWindow(title, 100, 100)
+    for _ in range(20):
+        cv2.waitKey(10)
+    x, y, width, height = cv2.getWindowImageRect(title)
+    shot = screen.grab({"left": x, "top": y, "width": width, "height": height})
+    return np.frombuffer(shot.bgra, dtype=np.uint8).reshape(shot.height, shot.width, 4)[..., :3]
+
+
+def test_the_window_shows_the_annotations_and_the_fps_overlay() -> None:
+    screen = mss.MSS()  # DPI-aware before the window exists
+    title = "Vultus overlay"
+    window = LiveWindow(title=title)
+    frame = Frame(0, 0.0, np.zeros((300, 400, 3), dtype=np.uint8))
+    person = PersonObservation(1, BoundingBox(50, 80, 350, 280), None)
+    try:
+        window.show(frame, SceneAnalysis(0, 0.0, (person,)))
+        shown = grab_window(screen, title).astype(int)
+    finally:
+        window.close()
+        screen.close()
+
+    assert shown.shape[:2] == (300, 400)
+    overlay = shown[0:30, 0:100]
+    assert np.all(overlay > 200, axis=-1).sum() > 20  # white "FPS --" text on the black frame
+    box_edge = shown[80, 100:300]
+    assert np.all(np.abs(box_edge - track_colour(1)) < 40, axis=-1).mean() > 0.9  # top edge of the person box
+
+
+def test_a_failed_exclusion_logs_one_warning_and_the_window_keeps_running(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def unavailable(title: str) -> str:
+        del title
+        return "not Windows"
+
+    monkeypatch.setattr(window_module, "exclude_from_capture", unavailable)
+    window = LiveWindow(title="Vultus warning", exclude_from_capture=True)
+    frames = golden_frames(2)
+    try:
+        with caplog.at_level(logging.WARNING, logger=window_module.__name__):
+            signals = [window.show(frame, nobody_in(frame)) for frame in frames]
+    finally:
+        window.close()
+
+    warnings = [record for record in caplog.records if record.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "not Windows" in warnings[0].getMessage()
+    assert signals == [SinkSignal.CONTINUE, SinkSignal.CONTINUE]

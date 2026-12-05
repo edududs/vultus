@@ -15,6 +15,13 @@ from vultus.output.domain import RecordingError, SinkSignal
 from vultus.shared.domain import Frame
 
 
+def recorded_fps(path: Path) -> float:
+    capture = cv2.VideoCapture(str(path))
+    fps = float(capture.get(cv2.CAP_PROP_FPS))
+    capture.release()
+    return fps
+
+
 def decoded(path: Path) -> list[NDArray[np.uint8]]:
     capture = cv2.VideoCapture(str(path))
     frames: list[NDArray[np.uint8]] = []
@@ -37,6 +44,7 @@ def test_a_30_fps_run_is_recorded_frame_for_frame_at_its_size(tmp_path: Path, na
 
     assert signals == [SinkSignal.CONTINUE] * 30
     assert len(images) == 30
+    assert recorded_fps(tmp_path / name) == 30.0
     assert {image.shape for image in images} == {(GOLDEN_HEIGHT, GOLDEN_WIDTH, 3)}
 
 
@@ -104,3 +112,15 @@ def test_an_unwritable_path_is_a_recording_error_on_the_first_frame(tmp_path: Pa
 
     with pytest.raises(RecordingError, match=r"could not be opened"):
         sink.show(frame, nobody_in(frame))
+
+
+def test_the_recording_carries_no_fps_overlay(tmp_path: Path) -> None:
+    frame = golden_frames(1)[0]
+    sink = VideoFileSink(tmp_path / "plain.avi")
+    sink.show(frame, nobody_in(frame))
+    sink.close()
+
+    (recorded,) = decoded(tmp_path / "plain.avi")
+
+    corner = (slice(0, 30), slice(0, 100))  # where the window draws "FPS --"
+    assert np.abs(recorded[corner].astype(np.int16) - frame.image[corner].astype(np.int16)).mean() < 8

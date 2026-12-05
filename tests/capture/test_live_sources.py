@@ -1,6 +1,6 @@
 """CAP-05, CAP-06, TST-01 (heavy part): the live sources need a camera and a display."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import mss
 import pytest
@@ -70,3 +70,28 @@ def test_unknown_monitor_is_unavailable_and_lists_the_range() -> None:
 
     with pytest.raises(SourceUnavailableError, match=rf"monitor {count} .*0 \(all\) to {count - 1}"):
         ScreenSource(count)
+
+
+def ticking(*times: float) -> Callable[[], float]:
+    remaining = iter(times)
+    return lambda: next(remaining)
+
+
+def test_webcam_timestamps_are_seconds_since_it_opened() -> None:
+    source = WebcamSource(0, clock=ticking(100.0, 100.5, 101.25))
+    try:
+        frames = read_up_to(source, 2)
+    finally:
+        source.close()
+
+    assert [frame.timestamp for frame in frames] == [0.5, 1.25]
+
+
+def test_screen_timestamps_are_seconds_since_it_opened() -> None:
+    source = ScreenSource(1, clock=ticking(7.0, 7.25, 8.0))
+    try:
+        frames = read_up_to(source, 2)
+    finally:
+        source.close()
+
+    assert [frame.timestamp for frame in frames] == [0.25, 1.0]
