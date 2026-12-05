@@ -95,3 +95,21 @@ def test_screen_timestamps_are_seconds_since_it_opened() -> None:
         source.close()
 
     assert [frame.timestamp for frame in frames] == [0.25, 1.0]
+
+
+def test_without_a_monitor_number_the_screen_source_captures_the_primary_monitor() -> None:
+    screen = mss.MSS()
+    try:
+        monitors = screen.monitors
+        primary = next(n for n, monitor in enumerate(monitors) if n and monitor.get("is_primary", False))
+    finally:
+        screen.close()
+    source = ScreenSource()
+    try:
+        frame = source.read()
+    finally:
+        source.close()
+
+    assert source.monitor == primary
+    assert frame is not None
+    assert (frame.width, frame.height) == (monitors[primary]["width"], monitors[primary]["height"])

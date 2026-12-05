@@ -308,3 +308,20 @@ def test_closing_the_window_ends_an_image_hold(golden_image: Path) -> None:
     assert code == 0
     assert closed_at, "the window was gone before the user closed it"
     assert 0 <= returned_at - closed_at[0] < 0.5
+
+
+@pytest.mark.parametrize(("args", "monitor"), [([], None), (["--monitor", "2"], 2), (["--monitor", "0"], 0)])
+def test_the_screen_source_gets_the_monitor_asked_for_or_none_for_the_primary(
+    monkeypatch: pytest.MonkeyPatch, args: list[str], monitor: int | None
+) -> None:
+    asked: list[int | None] = []
+
+    def screen(requested: int | None) -> ListFrameSource:
+        asked.append(requested)
+        return ListFrameSource([Frame(0, 0.0, golden_frame(0))])
+
+    monkeypatch.setattr(run_module, "ScreenSource", screen)
+
+    code, _, _ = vlts("--source", "screen", *args, "--no-window")
+
+    assert (code, asked) == (0, [monitor])

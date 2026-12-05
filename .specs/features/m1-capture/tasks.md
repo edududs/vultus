@@ -233,7 +233,7 @@ register in `cli/app.py`; `del version` carry-over; logging setup in `main()`.
 **Depends on**: T2, T7 · **Requirement**: CAP-07
 
 **Done when**:
-- [ ] Hypothesis: `default_monitor` = 1-based position of the first `True`, 1 when none (incl. empty → `InvalidValueError`? no: empty means no physical monitor → `SourceUnavailableError` in the adapter)
+- [ ] Hypothesis: `default_monitor` = 1-based position of the first `True`, 1 when none (an empty list also gives 1; the adapter's range check then reports no monitor)
 - [ ] heavy: `ScreenSource()` frames have the primary monitor's size; on this machine it is monitor 2
 - [ ] fast: `vlts run --source screen` (stand-in source) is built with `None`
 - [ ] `uv run poe check` exits 0

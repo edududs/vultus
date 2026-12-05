@@ -54,7 +54,10 @@ def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
     path: Annotated[Path | None, typer.Option(help="The video or image file (video and image only).")] = None,
     camera: Annotated[int | None, typer.Option(min=0, help="Camera index, webcam only (default 0).")] = None,
     monitor: Annotated[
-        int | None, typer.Option(min=0, help="Monitor number, 0 = all of them; screen only (default 1).")
+        int | None,
+        typer.Option(
+            min=0, help="Monitor number, 0 = all of them; screen only (default: the primary monitor)."
+        ),
     ] = None,
     record: Annotated[
         Path | None, typer.Option(help="Also record the annotated video (.mp4 or .avi).")
@@ -122,7 +125,7 @@ def _open_source(
         case SourceKind.WEBCAM:
             return WebcamSource(0 if camera is None else camera)
         case SourceKind.SCREEN:
-            return ScreenSource(1 if monitor is None else monitor)
+            return ScreenSource(monitor)
         case SourceKind.VIDEO:
             return VideoFileSource(_checked(path))
         case SourceKind.IMAGE:

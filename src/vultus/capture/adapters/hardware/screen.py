@@ -6,7 +6,7 @@ import mss
 import numpy as np
 
 from vultus.capture.adapters.opencv import bgr_image
-from vultus.capture.domain import SourceUnavailableError
+from vultus.capture.domain import SourceUnavailableError, default_monitor
 from vultus.shared.domain import Frame
 
 _BGRA = 4
@@ -14,12 +14,15 @@ _BGRA = 4
 
 class ScreenSource:
     """A whole monitor, grabbed on every read. Monitors are numbered as mss does: 0 is all of them
-    combined, 1..n each one. Timestamps are seconds since the source opened."""
+    combined, 1..n each one; `None` is the primary one. Timestamps are seconds since the source opened."""
 
-    def __init__(self, monitor: int, *, clock: Callable[[], float] = time.monotonic) -> None:
-        self._origin = f"monitor {monitor}"
-        self._screen = mss.MSS()
+    def __init__(self, monitor: int | None = None, *, clock: Callable[[], float] = time.monotonic) -> None:
+        self._screen = mss.MSS()  # makes the process DPI-aware: created before any window exists
         monitors = self._screen.monitors
+        if monitor is None:
+            monitor = default_monitor([bool(physical.get("is_primary", False)) for physical in monitors[1:]])
+        self.monitor = monitor
+        self._origin = f"monitor {monitor}"
         if not 0 <= monitor < len(monitors):
             self._screen.close()
             msg = f"{self._origin} does not exist; available: 0 (all) to {len(monitors) - 1}"
