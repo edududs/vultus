@@ -100,6 +100,8 @@ tests/
 - `SourceUnavailableError(VultusError)` — a source could not be opened (`errors.py`).
 - `DEFAULT_VIDEO_FPS = 30.0`; `video_timestamp(index: int, nominal_fps: float) -> float` = `index / fps`, where
   `fps = nominal_fps` if finite and `> 0` else `DEFAULT_VIDEO_FPS` (`timing.py`, CAP-03).
+- `default_monitor(primary_flags: Sequence[bool]) -> int` — number of the first physical monitor flagged primary,
+  1 when none is (`monitors.py`, CAP-07; added after verification).
 
 ### capture.adapters (covered by the fast gate)
 
@@ -117,10 +119,12 @@ tests/
 - `WebcamSource(index: int, *, width=1280, height=720, clock=time.monotonic)` — `cv2.VideoCapture(index, CAP_MSMF)`,
   sets width/height; not opened → `SourceUnavailableError("camera N could not be opened")`. `read()` failure →
   one `logging` warning, then `None` forever. Timestamp = `clock() − opened_at` (CAP-05).
-- `ScreenSource(monitor: int, *, clock=time.monotonic)` — `mss.MSS()`; `monitor ∉ [0, len(monitors))` →
+- `ScreenSource(monitor: int | None = None, *, clock=time.monotonic)` — `mss.MSS()` (which makes the process
+  DPI-aware — the CLI opens the source before the window, so both agree on pixel coordinates); `None` →
+  `default_monitor(is_primary flags)`, exposed as `.monitor` (CAP-07); `monitor ∉ [0, len(monitors))` →
   `SourceUnavailableError` listing the monitors. `read()` = `grab(monitors[n])` → `cvtColor(BGRA2BGR)` (CAP-06).
 - `probe.py` — `openable_cameras(limit=5) -> list[CameraInfo]` (index, width, height; stops at first failure),
-  `monitors() -> list[MonitorInfo]` (number, width, height, left, top). Small frozen dataclasses local to the module.
+  `monitors() -> list[MonitorInfo]` (number, width, height, left, top, primary — DOC-03). Small frozen dataclasses local to the module.
 
 ### output.domain (pure, Hypothesis-tested)
 
@@ -270,3 +274,13 @@ Session-scoped fixtures write them under `tmp_path_factory`. Nothing binary is c
 | Runner | promote the M0 fake to `runtime.application` | it already satisfies RUN-01/02; one copy |
 | `--no-window` | added | fast-gate e2e test of `vlts run`; headless recording (flagged deviation) |
 | Doctor probes | functions returning display strings; formatting/failure isolation in `cli/doctor.py` | DOC-02 tested without hardware; probes themselves are hardware adapters |
+
+### Added after verification (multi-monitor, project master's request)
+
+| Item | Where | Evidence |
+| ---- | ----- | -------- |
+| Default monitor = primary (CAP-07) | `capture/domain/monitors.py`, `ScreenSource(None)`, `cli/run.py` passes `None` | `tests/capture/test_monitors.py`, heavy `test_live_sources.py`, `test_cli_run.py` |
+| Doctor primary flag (DOC-03) | `probe.MonitorInfo.primary`, `doctor.monitors_status` | `tests/test_cli_doctor.py` (fast + heavy) |
+| Exclusion on every monitor, incl. drag (EXC-04) | no code change: affinity is per window handle | heavy `tests/output/test_multi_monitor.py` |
+| DPI scaling | documented only: the owner's two screens run at 100 % | — |
+| Hung tests fail | `pytest-timeout` (dev, MIT), `timeout = "60"` in `pytest.toml` | verification iteration 3 |
