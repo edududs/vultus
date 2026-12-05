@@ -4,6 +4,8 @@ import typer
 
 from vultus import __version__
 
+from .learning import register as register_learning
+
 app = typer.Typer(name="vlts", help="Vultus: people, tracks and facial expressions in a scene.")
 
 
@@ -23,6 +25,9 @@ def root(
 ) -> None:
     """Vultus reads expressions, never feelings."""
     del version  # handled by the eager callback
+
+
+register_learning(app)
 
 
 def main() -> None:
