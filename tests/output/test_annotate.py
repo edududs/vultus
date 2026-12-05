@@ -101,3 +101,57 @@ def test_fps_overlay_writes_into_the_top_left_corner() -> None:
     assert dashes[corner].any()
     assert not np.array_equal(dashes[corner], rate[corner])
     assert not dashes[60:, :].any()
+
+
+# Landmarks (SCN-03, SCN-04) ---------------------------------------------------------------------
+
+LANDMARKS = np.array([[85.4, 75.6], [90.0, 80.0], [100.5, 90.2]], dtype=np.float32)
+OUTSIDE = np.array([[-3, 50], [-0.6, 50], [160, 50], [50, 120], [50, -1], [1e30, 5]], dtype=np.float32)
+
+
+def scene_with_landmarks(points: NDArray[np.float32]) -> SceneAnalysis:
+    face = FaceObservation(FACE_BOX, None, points)
+    return SceneAnalysis(0, 0.0, (PersonObservation(3, PERSON_BOX, face),))
+
+
+def random_frame() -> Frame:
+    return Frame(0, 0.0, np.random.default_rng(5).integers(0, 256, (120, 160, 3), dtype=np.uint8))
+
+
+def test_landmarks_are_the_m1_drawing_plus_exactly_their_pixels_in_the_track_colour() -> None:
+    frame = random_frame()
+    expected = FrameAnnotator().annotate(frame, scene(3, None)).copy()
+    for x, y in [(85, 76), (90, 80), (100, 90)]:  # round(x), round(y) of LANDMARKS
+        expected[y, x] = track_colour(3)
+
+    canvas = FrameAnnotator().annotate(frame, scene_with_landmarks(LANDMARKS))
+
+    np.testing.assert_array_equal(canvas, expected)
+
+
+def test_landmarks_outside_the_canvas_are_skipped_never_wrapped() -> None:
+    frame = random_frame()
+    expected = FrameAnnotator().annotate(frame, scene(3, None)).copy()
+
+    canvas = FrameAnnotator().annotate(frame, scene_with_landmarks(OUTSIDE))
+
+    np.testing.assert_array_equal(canvas, expected)
+
+
+def test_drawing_landmarks_leaves_the_frame_image_alone() -> None:
+    frame = random_frame()
+    before = frame.image.copy()
+
+    FrameAnnotator().annotate(frame, scene_with_landmarks(LANDMARKS))
+
+    np.testing.assert_array_equal(frame.image, before)
+
+
+def test_a_face_without_landmarks_is_drawn_as_in_m1() -> None:
+    frame = random_frame()
+    face = FaceObservation(FACE_BOX, None, None)
+    without = SceneAnalysis(0, 0.0, (PersonObservation(3, PERSON_BOX, face),))
+
+    canvas = FrameAnnotator().annotate(frame, without).copy()
+
+    np.testing.assert_array_equal(canvas, FrameAnnotator().annotate(frame, scene(3, None)))

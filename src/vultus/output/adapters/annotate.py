@@ -36,6 +36,8 @@ class FrameAnnotator:
                 reading = person.face.expression
                 label = None if reading is None else expression_label(reading)
                 _draw_box(canvas, person.face.box, colour, label)
+                if person.face.landmarks is not None:
+                    _draw_points(canvas, person.face.landmarks, colour)
         return canvas
 
 
@@ -53,3 +55,15 @@ def _draw_box(canvas: NDArray[np.uint8], box: BoundingBox, colour: Colour, label
         (_, text_height), _ = cv2.getTextSize(label, _FONT, _FONT_SCALE, _TEXT_THICKNESS)
         baseline_y = max(text_height, top_left[1] - _TEXT_GAP)
         cv2.putText(canvas, label, (top_left[0], baseline_y), _FONT, _FONT_SCALE, colour, _TEXT_THICKNESS)
+
+
+def _draw_points(canvas: NDArray[np.uint8], points: NDArray[np.float32], colour: Colour) -> None:
+    """One pixel per point at `(round(x), round(y))`; points off the canvas are skipped (SCN-03).
+
+    Vectorised: 478 points per face would cost a draw call each.
+    """
+    height, width = canvas.shape[:2]
+    pixels = np.rint(points)
+    inside = (pixels[:, 0] >= 0) & (pixels[:, 0] < width) & (pixels[:, 1] >= 0) & (pixels[:, 1] < height)
+    xs, ys = pixels[inside].astype(np.intp).T
+    canvas[ys, xs] = colour
