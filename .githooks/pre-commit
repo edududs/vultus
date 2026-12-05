@@ -1,0 +1,5 @@
+#!/bin/sh
+# Format check and lint only: seconds, not the full gate. `uv run poe check` is every task's gate.
+# Enable once per clone with `uv run poe hooks`.
+set -e
+uv run poe lint

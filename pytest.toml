@@ -1,0 +1,8 @@
+[pytest]
+minversion = "9.0"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["--strict-markers", "--strict-config"]
+markers = [
+    "heavy: needs a GPU, a model file or a camera; excluded from the fast gate (AD-010)",
+]

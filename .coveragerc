@@ -1,0 +1,9 @@
+[run]
+# hardware adapters (camera, screen, GPU) cannot run on the fast gate (NFR-05)
+omit = */adapters/hardware/*
+
+[report]
+exclude_also =
+    # Protocol method bodies never execute
+    ^\s*\.\.\.$
+    if TYPE_CHECKING:
