@@ -1,16 +1,12 @@
 """Hand-written, fully typed fakes: one per port (AD-010). No mocks."""
 
-import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 
-from vultus.capture.application.ports import FrameSource
 from vultus.face.domain import ExpressionPrediction, Face, FaceLandmarks
 from vultus.learning.domain import LabelledSample
-from vultus.output.application.ports import EventSink, FrameSink
 from vultus.output.domain import SinkSignal
-from vultus.runtime.domain import RunStats
 from vultus.shared.domain import Expression, Frame, SceneAnalysis
 from vultus.tracking.domain import Detection, Track
 
@@ -24,7 +20,7 @@ class ListFrameSource:
         self.closed = False
 
     def read(self) -> Frame | None:
-        if self._next >= len(self._frames):
+        if self.closed or self._next >= len(self._frames):
             return None
         frame = self._frames[self._next]
         self._next += 1
@@ -136,28 +132,25 @@ class InMemoryLabelledDataset:
         return tuple(Expression)
 
 
-class SequentialPipelineRunner:
-    """One frame at a time, on the caller's thread."""
+class RecordingWindow:
+    """Stands in for the live window: remembers how it was built and how often it was held; shows nothing."""
 
-    def __init__(self, clock: Callable[[], float] = time.perf_counter) -> None:
-        self._clock = clock
+    built: list[dict[str, bool]] = []  # noqa: RUF012 - class-wide registry, reset per test
+    holds = 0
 
-    def run(
-        self,
-        source: FrameSource,
-        analyze: Callable[[Frame], SceneAnalysis],
-        *,
-        frame_sinks: Sequence[FrameSink] = (),
-        event_sinks: Sequence[EventSink] = (),
-    ) -> RunStats:
-        started = self._clock()
-        frames = 0
-        while (frame := source.read()) is not None:
-            analysis = analyze(frame)
-            frames += 1
-            for event_sink in event_sinks:
-                event_sink.emit(analysis)
-            signals = [frame_sink.show(frame, analysis) for frame_sink in frame_sinks]
-            if SinkSignal.STOP in signals:
-                break
-        return RunStats(frames, self._clock() - started)
+    def __init__(self, *, exclude_from_capture: bool, paced: bool) -> None:
+        RecordingWindow.built.append({"exclude_from_capture": exclude_from_capture, "paced": paced})
+
+    @classmethod
+    def reset(cls) -> None:
+        cls.built = []
+        cls.holds = 0
+
+    def show(self, frame: Frame, analysis: SceneAnalysis) -> SinkSignal:
+        del frame, analysis
+        return SinkSignal.CONTINUE
+
+    def hold(self) -> None:
+        RecordingWindow.holds += 1
+
+    def close(self) -> None: ...

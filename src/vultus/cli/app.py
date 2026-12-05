@@ -1,8 +1,11 @@
+import logging
 from typing import Annotated
 
 import typer
 
 from vultus import __version__
+from vultus.cli.doctor import doctor
+from vultus.cli.run import run
 
 app = typer.Typer(name="vlts", help="Vultus: people, tracks and facial expressions in a scene.")
 
@@ -16,14 +19,18 @@ def _print_version(requested: bool) -> None:  # noqa: FBT001 - Typer passes the 
 @app.callback(invoke_without_command=True)
 def root(
     *,
-    version: Annotated[
+    _version: Annotated[
         bool,
         typer.Option("--version", help="Print the version and exit.", callback=_print_version, is_eager=True),
     ] = False,
 ) -> None:
     """Vultus reads expressions, never feelings."""
-    del version  # handled by the eager callback
+
+
+app.command()(run)
+app.command()(doctor)
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.WARNING, format="vlts: %(levelname)s: %(message)s")
     app()

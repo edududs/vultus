@@ -11,11 +11,11 @@ from tests.fakes import (
     RecordingFrameSink,
     ScriptedFaceDetector,
     ScriptedPersonDetector,
-    SequentialPipelineRunner,
     SequentialTracker,
 )
 from vultus.face.application.ports import ExpressionClassifier, FaceDetector
 from vultus.face.domain import Face
+from vultus.runtime.application.sequential import SequentialPipelineRunner
 from vultus.shared.domain import (
     BoundingBox,
     Expression,

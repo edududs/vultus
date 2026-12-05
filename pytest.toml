@@ -3,6 +3,7 @@ minversion = "9.0"
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = ["--strict-markers", "--strict-config"]
+timeout = "60"  # a hung test (e.g. a window that never closes) fails instead of blocking the gate
 markers = [
     "heavy: needs a GPU, a model file or a camera; excluded from the fast gate (AD-010)",
 ]

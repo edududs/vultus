@@ -8,7 +8,9 @@ license-files = ["LICENSE"]
 authors = [{ name = "edududs" }]
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "mss>=10.2.0",
     "numpy>=2.5.5",
+    "opencv-python>=5.1.0.95",
     "typer>=0.29.3",
 ]
 
@@ -26,5 +28,6 @@ dev = [
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
+    "pytest-timeout>=2.4.0",
     "ruff>=0.17.6",
 ]

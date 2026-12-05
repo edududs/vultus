@@ -17,7 +17,6 @@ from tests.fakes import (
     RecordingFrameSink,
     ScriptedFaceDetector,
     ScriptedPersonDetector,
-    SequentialPipelineRunner,
     SequentialTracker,
 )
 from vultus.capture.application.ports import FrameSource
@@ -27,6 +26,7 @@ from vultus.learning.application.ports import LabelledDataset
 from vultus.learning.domain import LabelledSample
 from vultus.output.application.ports import EventSink, FrameSink
 from vultus.runtime.application.ports import PipelineRunner
+from vultus.runtime.application.sequential import SequentialPipelineRunner
 from vultus.shared.domain import BoundingBox, Expression, Frame
 from vultus.tracking.application.ports import PersonDetector, Tracker
 
