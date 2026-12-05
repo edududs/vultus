@@ -1,16 +1,12 @@
 """Hand-written, fully typed fakes: one per port (AD-010). No mocks."""
 
-import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 
-from vultus.capture.application.ports import FrameSource
 from vultus.face.domain import ExpressionPrediction, Face, FaceLandmarks
 from vultus.learning.domain import LabelledSample
-from vultus.output.application.ports import EventSink, FrameSink
 from vultus.output.domain import SinkSignal
-from vultus.runtime.domain import RunStats
 from vultus.shared.domain import Expression, Frame, SceneAnalysis
 from vultus.tracking.domain import Detection, Track
 
@@ -134,30 +130,3 @@ class InMemoryLabelledDataset:
     @property
     def classes(self) -> tuple[Expression, ...]:
         return tuple(Expression)
-
-
-class SequentialPipelineRunner:
-    """One frame at a time, on the caller's thread."""
-
-    def __init__(self, clock: Callable[[], float] = time.perf_counter) -> None:
-        self._clock = clock
-
-    def run(
-        self,
-        source: FrameSource,
-        analyze: Callable[[Frame], SceneAnalysis],
-        *,
-        frame_sinks: Sequence[FrameSink] = (),
-        event_sinks: Sequence[EventSink] = (),
-    ) -> RunStats:
-        started = self._clock()
-        frames = 0
-        while (frame := source.read()) is not None:
-            analysis = analyze(frame)
-            frames += 1
-            for event_sink in event_sinks:
-                event_sink.emit(analysis)
-            signals = [frame_sink.show(frame, analysis) for frame_sink in frame_sinks]
-            if SinkSignal.STOP in signals:
-                break
-        return RunStats(frames, self._clock() - started)
