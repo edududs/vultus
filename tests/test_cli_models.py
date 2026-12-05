@@ -79,7 +79,7 @@ def test_models_list_on_an_empty_directory_shows_every_model_missing(tmp_path: P
 
     assert result.exit_code == 0, result.output
     rows = [line.split(maxsplit=3) for line in result.output.splitlines()]
-    assert [row[:3] for row in rows] == [[name, "missing", "Apache-2.0"] for name in CATALOGUE.names]
+    assert [row[:3] for row in rows] == [[a.name, "missing", a.license] for a in CATALOGUE.assets]
     assert rows[0][3] == str(tmp_path / "person-yolox-tiny" / "yolox_tiny_humanart.onnx")
 
 
@@ -101,3 +101,7 @@ def test_the_models_directory_comes_from_the_environment(tmp_path: Path) -> None
 
     assert result.exit_code == 0, result.output
     assert result.output.split()[:2] == ["person-yolox-tiny", "corrupt"]
+
+
+def test_the_catalogue_offers_the_face_models() -> None:
+    assert CATALOGUE.names[1:] == ("yunet", "face-landmarker")

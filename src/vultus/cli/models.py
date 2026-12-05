@@ -10,13 +10,15 @@ from typing import Annotated
 import typer
 
 from vultus.cli.run import INTERRUPTED
+from vultus.face.adapters.landmarks import FACE_LANDMARKER
+from vultus.face.adapters.yunet import YUNET
 from vultus.shared.adapters.model_files import DEFAULT_MODELS_DIR, HttpsModelFiles
 from vultus.shared.application.models import PullAction, pull_models
 from vultus.shared.application.ports import ModelFiles
 from vultus.shared.domain import ModelCatalogue, UnknownModelError
 from vultus.tracking.adapters.models import PERSON_DETECTOR
 
-CATALOGUE = ModelCatalogue((PERSON_DETECTOR,))
+CATALOGUE = ModelCatalogue((PERSON_DETECTOR, YUNET, FACE_LANDMARKER))
 
 ModelsDir = Annotated[
     Path,
