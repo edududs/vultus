@@ -11,7 +11,7 @@ flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimin
 ---
 
 **Design**: `.specs/features/m5-training/design.md`
-**Status**: Draft (checkpoint 1) — 8 tasks, one batch → executed inline by the milestone master; Verifier = fresh sub-agent.
+**Status**: Executed (T1–T8 committed; Verifier pending) — 8 tasks, one batch → executed inline by the milestone master; Verifier = fresh sub-agent.
 
 ---
 
@@ -59,7 +59,7 @@ Phase 3 (training):    T6 → T7 → T8
 runtime dep, dev group `vultus[train]`, `.coveragerc` omit `*/adapters/torch/*` (commented), poe `heavy` task;
 `uv lock && uv sync`; prove `torch.cuda.is_available()` and ORT providers in a one-off command.
 **Where**: `pyproject.toml`, `uv.lock`, `.coveragerc`, `poe_tasks.toml` **Depends on**: — **Requirement**: TRN-01 (infra)
-**Done when**: [ ] gate green, existing 100 % of tests pass [ ] `torch 2.14.1+cu130`, CUDA true on the 4050 [ ] edits additive only
+**Done when**: [x] gate green, existing 100 % of tests pass [x] `torch 2.14.1+cu130`, CUDA true on the 4050 [x] edits additive only
 **Tests**: none (build gate) **Gate**: quick
 **Commit**: `build(learning): add the train extra with CUDA 13 torch and a heavy test task`
 
@@ -68,9 +68,9 @@ runtime dep, dev group `vultus[train]`, `.coveragerc` omit `*/adapters/torch/*` 
 **What**: `ferplus.py` (`majority_label`, `DropReason`), `arrays.py` (`LabelledArrays`, `MODEL_SIDE`), `split.py`
 (`stratified_holdout`, `class_weights`), `training.py` (`TrainingConfig`, `EpochReport`, `TrainingSummary`); exports.
 **Where**: `src/vultus/learning/domain/` **Depends on**: T1 **Requirement**: LBL-01, SPL-01, TRN-03
-**Done when**: [ ] properties: majority = reference rule incl. ties/zero/singles; holdout disjoint + covering + per-class
-size + seed-stable + never empties a class; weights mean 1 / absent 0 / power 0 → all 1 [ ] invalid inputs raise
-`InvalidValueError` [ ] gate green
+**Done when**: [x] properties: majority = reference rule incl. ties/zero/singles; holdout disjoint + covering + per-class
+size + seed-stable + never empties a class; weights mean 1 / absent 0 / power 0 → all 1 [x] invalid inputs raise
+`InvalidValueError` [x] gate green
 **Tests**: unit **Gate**: quick
 **Commit**: `feat(learning): add FER+ majority labels, labelled arrays, stratified split and class weights`
 
@@ -79,9 +79,9 @@ size + seed-stable + never empties a class; weights mean 1 / absent 0 / power 0 
 **What**: `metrics.py` (`ConfusionMatrix` + metrics), `model_card.py` (`ExpressionModelCard`, `ModelInputSpec`,
 `FaceCropPolicy.crop_box`, `CardMetrics`, `TrainingProvenance`, JSON dict round-trip).
 **Where**: `src/vultus/learning/domain/` **Depends on**: T2 **Requirement**: EVL-01, EVL-02, EXP-03, EXP-04
-**Done when**: [ ] properties: matrix sums to N, diag/trace, 0/0 → 0, balanced/macro over supported classes [ ] card
-round-trips; wrong schema / class order / missing field rejected naming the field [ ] crop box square, centred, side
-= 1.25·max [ ] gate green
+**Done when**: [x] properties: matrix sums to N, diag/trace, 0/0 → 0, balanced/macro over supported classes [x] card
+round-trips; wrong schema / class order / missing field rejected naming the field [x] crop box square, centred, side
+= 1.25·max [x] gate green
 **Tests**: unit **Gate**: quick
 **Commit**: `feat(learning): add the confusion matrix and the expression model card`
 
@@ -91,8 +91,8 @@ round-trips; wrong schema / class order / missing field rejected naming the fiel
 `Subset`), `DatasetError`; one contract class run against `InMemoryLabelledDataset`, npz and folder adapters.
 **Where**: `learning/adapters/{npz_dataset,image_folder}.py`, `learning/application/datasets.py`, `tests/learning/`
 **Depends on**: T3 **Requirement**: FLD-01..05, DSC-01, DAT-05
-**Done when**: [ ] contract suite green on 3 implementations [ ] folder: bad name, empty root, undecodable file, colour
-& non-48 images resized grey, case-insensitive extensions, sorted order [ ] `materialise` rejects non-48 grey [ ] gate green
+**Done when**: [x] contract suite green on 3 implementations [x] folder: bad name, empty root, undecodable file, colour
+& non-48 images resized grey, case-insensitive extensions, sorted order [x] `materialise` rejects non-48 grey [x] gate green
 **Tests**: integration (fast, synthetic `tmp_path` images) **Gate**: quick
 **Commit**: `feat(learning): add npz and image-folder datasets with a LabelledDataset contract suite`
 
@@ -101,9 +101,9 @@ round-trips; wrong schema / class order / missing field rejected naming the fiel
 **What**: `adapters/ferplus.py` (pinned files, atomic hashed download, parquet+CSV → npz + manifest, alignment
 sentinel); `cli/learning.py` with `register(app)` + `dataset ferplus`; 2 lines in `cli/app.py`.
 **Where**: `learning/adapters/ferplus.py`, `cli/learning.py`, `cli/app.py` **Depends on**: T4 **Requirement**: DAT-01..04, TRN-01 (`--help` light)
-**Done when**: [ ] fast: `file://` downloads — hash ok / mismatch deletes `.part` / present-skip; synthetic parquet +
-CSV → counts, drop reasons, misalignment rejected [ ] heavy: real run reproduces the spec counts table [ ] `vlts --help`
-does not import torch/pyarrow/onnxruntime (subprocess) [ ] gate + heavy green
+**Done when**: [x] fast: `file://` downloads — hash ok / mismatch deletes `.part` / present-skip; synthetic parquet +
+CSV → counts, drop reasons, misalignment rejected [x] heavy: real run reproduces the spec counts table [x] `vlts --help`
+does not import torch/pyarrow/onnxruntime (subprocess) [x] gate + heavy green
 **Tests**: integration + heavy **Gate**: full
 **Commit**: `feat(learning): fetch and prepare FER2013 with FER+ majority labels`
 
@@ -113,9 +113,9 @@ does not import torch/pyarrow/onnxruntime (subprocess) [ ] gate + heavy green
 (parity, ordering), errors; `OnnxExpressionScorer`, `FileModelStore`; fakes; `vlts evaluate`.
 **Where**: `learning/application/`, `learning/adapters/{onnx_scorer,model_store}.py`, `tests/fakes.py`, `cli/learning.py`
 **Depends on**: T5 **Requirement**: EVL-03, EVL-04, EXP-02, TRN-04, EVL-05 (use-case part)
-**Done when**: [ ] fakes: empty dataset error; parity mismatch (Δ and top-1) → `ExportMismatchError`, no card; test
-dataset untouched until after export (recording fake) [ ] ORT scorer on an `onnx.helper`-built model [ ] `vlts evaluate`
-prints accuracy, balanced accuracy, per-class P/R/F1/support, matrix [ ] gate green
+**Done when**: [x] fakes: empty dataset error; parity mismatch (Δ and top-1) → `ExportMismatchError`, no card; test
+dataset untouched until after export (recording fake) [x] ORT scorer on an `onnx.helper`-built model [x] `vlts evaluate`
+prints accuracy, balanced accuracy, per-class P/R/F1/support, matrix [x] gate green
 **Tests**: unit + integration (fast) **Gate**: quick
 **Commit**: `feat(learning): add training and evaluation use cases with an ONNX scorer`
 
@@ -124,9 +124,9 @@ prints accuracy, balanced accuracy, per-class P/R/F1/support, matrix [ ] gate gr
 **What**: `adapters/torch/{network,augment,trainer}.py` implementing `ExpressionTrainer`; `vlts train` (sources,
 split, device, card).
 **Where**: `learning/adapters/torch/`, `cli/learning.py` **Depends on**: T6 **Requirement**: TRN-01, TRN-02, EXP-01, EVL-05
-**Done when**: [ ] heavy CPU: same seed → identical probabilities; ONNX input/output names, dtypes, dynamic batch;
-parity passes; card written with sha256 matching the file [ ] `vlts train --source folder` heavy smoke on synthetic
-images [ ] missing-torch/`--device cuda` errors (fast) [ ] gate + heavy green
+**Done when**: [x] heavy CPU: same seed → identical probabilities; ONNX input/output names, dtypes, dynamic batch;
+parity passes; card written with sha256 matching the file [x] `vlts train --source folder` heavy smoke on synthetic
+images [x] missing-torch/`--device cuda` errors (fast) [x] gate + heavy green
 **Tests**: heavy integration + fast CLI **Gate**: full
 **Commit**: `feat(learning): train the expression CNN with PyTorch and export it to ONNX`
 
@@ -136,7 +136,7 @@ images [ ] missing-torch/`--device cuda` errors (fast) [ ] gate + heavy green
 path, licensing note); run the real FER+ training on the 4050, tune within the design if < 80 %; record results in
 `validation.md` (no artifacts committed).
 **Where**: `README.md` **Depends on**: T7 **Requirement**: RUN-01, Goals
-**Done when**: [ ] README accurate to the CLI [ ] real run finished: test accuracy, balanced accuracy, per-class recall, VRAM peak recorded [ ] gate green
+**Done when**: [x] README accurate to the CLI [x] real run finished: test accuracy, balanced accuracy, per-class recall, VRAM peak recorded [x] gate green
 **Tests**: none (docs) **Gate**: build
 **Commit**: `docs: explain how to train and evaluate the expression model`
 
@@ -175,3 +175,27 @@ path, licensing note); run the real FER+ training on the 4050, tune within the d
 | T6 | application + adapters + cli | unit + integration | unit + integration | ✅ |
 | T7 | torch adapters + cli | heavy + integration | heavy + fast CLI | ✅ |
 | T8 | docs | none | none | ✅ |
+
+## Execution log
+
+| Task | Commit | Notes |
+| ---- | ------ | ----- |
+| T1–T8 | `483c0bc..HEAD` (one commit per task) | gate green at every commit; `poe heavy` 10/10 after T7 |
+
+Real run (T8, `uv run vlts train`, defaults, seed 0, RTX 4050 Laptop 6 GB): 60 epochs × ~10 s (598 s), best
+epoch 44 (val 0.8829), peak GPU memory 2993 MiB with 1101 MiB idle desktop baseline (~1.9 GB for training).
+FER+ test (3137): accuracy **0.8738**, balanced accuracy 0.7786, macro F1 0.7872; recall angry 0.868, disgust
+**0.500** (9/18), fear **0.602** (50/83), happy 0.924, sad 0.760, surprise 0.907, neutral 0.889. Re-running gave a
+byte-identical model (sha256 `4ffd22b7…`). `vlts evaluate` on the exported file reproduces the card's metrics.
+
+Deviations from design.md (none changes a spec requirement):
+
+- `pyarrow-stubs` added to the dev group; three pyarrow calls still carry a reasoned
+  `pyright: ignore[reportUnknownMemberType]` (the stub leaves `IO[...]` unparametrised).
+- New errors `ModelLoadError` (unloadable ONNX file) and `DeviceUnavailableError` (`--device cuda` without CUDA),
+  both `VultusError`s so the CLI turns them into a one-line `error:` and exit 1.
+- `ExpressionTrainer` gained a `versions` property (feeds the card's provenance); `learning/adapters/files.py`
+  holds the shared `sha256_of`.
+- `torch.onnx.export(dynamo=True, external_data=False, verbose=False)`: one self-contained `.onnx`; verbose
+  off because its emoji progress lines crash a cp1252 Windows console.
+- On Windows `CUDA_VISIBLE_DEVICES=""` does not hide the GPU; the fail-fast test uses `-1`.
