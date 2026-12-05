@@ -7,3 +7,11 @@ class DatasetError(VultusError):
 
 class EmptyDatasetError(VultusError):
     """A use case was given a dataset without a single sample."""
+
+
+class ExportMismatchError(VultusError):
+    """The exported model does not reproduce the trained model's predictions (EXP-02)."""
+
+
+class ModelLoadError(VultusError):
+    """A file that should hold an exported expression model cannot be loaded."""

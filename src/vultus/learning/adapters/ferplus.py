@@ -6,7 +6,6 @@ is redistributed: every user downloads from the original sources.
 """
 
 import csv
-import hashlib
 import json
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -31,6 +30,7 @@ from vultus.learning.domain import (
 )
 from vultus.shared.domain import Expression
 
+from .files import sha256_of
 from .npz_dataset import save_split
 
 _HF = (
@@ -88,14 +88,6 @@ def _https(url: str) -> AbstractContextManager[Readable]:
         msg = f"refusing a non-https source: {url}"
         raise DatasetError(msg)
     return urlopen(url, timeout=60)  # noqa: S310 - scheme checked just above
-
-
-def sha256_of(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as file:
-        while chunk := file.read(_CHUNK):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def fetch(raw_root: Path, files: Sequence[PinnedFile] = PINNED, opener: Opener = _https) -> None:
