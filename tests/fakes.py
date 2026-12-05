@@ -218,7 +218,7 @@ class ScriptedTrainer:
         return self._summary
 
     def predict(self, images: np.ndarray) -> np.ndarray:
-        self._log.append("predict")
+        self._log.append(f"predict:{len(images)}")
         return shade_scores(images)
 
     def export(self, path: Path) -> None:

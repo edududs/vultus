@@ -145,6 +145,17 @@ def test_train_on_an_image_folder_writes_model_and_card_and_reports_test_metrics
     assert "epoch   1/1" in result.output
     assert f"mine.onnx on folder {test}: 7 samples" in result.output
     assert sorted(p.name for p in (tmp_path / "models").iterdir()) == ["mine.json", "mine.onnx"]
+    assert "warning: no --test-path" not in result.output
+
+
+@pytest.mark.heavy
+def test_train_without_a_test_path_warns_that_validation_stands_in(tmp_path: Path) -> None:
+    root = shade_folder(tmp_path / "faces", {e.value: [i] * 6 for i, e in enumerate(Expression)})
+    args = ["train", "--source", "folder", "--path", str(root), "--epochs", "1", "--device", "cpu"]
+    result = runner.invoke(app, [*args, "--models", str(tmp_path / "models")])
+    assert result.exit_code == 0, result.output
+    assert "warning: no --test-path; the card's test metrics are the validation set's" in result.output
+    assert "validation (no test set given)" in result.output
 
 
 @pytest.mark.heavy
@@ -169,3 +180,22 @@ def test_train_on_cuda_without_a_cuda_device_fails_fast(tmp_path: Path) -> None:
     result = subprocess.run(command, capture_output=True, text=True, check=True, env=env)  # noqa: S603 - our code
     assert result.stdout.startswith("1 ")
     assert "no CUDA device" in result.stdout
+
+
+@pytest.mark.heavy
+def test_train_on_auto_without_cuda_warns_it_falls_back_to_the_cpu(tmp_path: Path) -> None:
+    root = shade_folder(tmp_path / "faces", {"angry": [0, 0], "happy": [3, 3]})
+    data = ["--source", "folder", "--path", str(root), "--val-fraction", "0.5"]
+    args = ["train", *data, "--epochs", "1", "--models", str(tmp_path / "m")]
+    probe = (
+        "from typer.testing import CliRunner\n"
+        "from vultus.cli.app import app\n"
+        f"result = CliRunner().invoke(app, {args!r})\n"
+        "print(result.exit_code, result.output)\n"
+    )
+    env = {**os.environ, "CUDA_VISIBLE_DEVICES": "-1"}
+    command = [sys.executable, "-c", probe]
+    result = subprocess.run(command, capture_output=True, text=True, check=True, env=env)  # noqa: S603 - our code
+    assert result.stdout.startswith("0 "), result.stdout
+    assert "warning: PyTorch sees no CUDA device; training on the CPU will be slow" in result.stdout
+    assert "training ferplus-cnn on cpu" in result.stdout

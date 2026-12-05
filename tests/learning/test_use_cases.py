@@ -1,5 +1,6 @@
 """EVL-03/04 `evaluate`, EXP-02 parity, TRN-04 ordering and EVL-05 card, with hand-written fakes."""
 
+import dataclasses
 import hashlib
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from tests.fakes import (
 from vultus.learning.application.errors import EmptyDatasetError, ExportMismatchError
 from vultus.learning.application.evaluation import evaluate, predict_classes
 from vultus.learning.application.ports import ExpressionScorer
-from vultus.learning.application.training import TrainingJob, check_parity, train_model
+from vultus.learning.application.training import PARITY_SAMPLES, TrainingJob, check_parity, train_model
 from vultus.learning.domain import (
     CLASS_COUNT,
     EpochReport,
@@ -161,7 +162,7 @@ def test_the_test_split_is_read_only_after_export_and_parity(tmp_path: Path) -> 
         "fit:7:3",
         "export",
         "load:tiny.onnx",
-        "predict",
+        "predict:3",  # every validation sample when there are fewer than PARITY_SAMPLES
         "read:test",
     ]
 
@@ -185,6 +186,20 @@ def test_training_saves_a_card_describing_the_exported_model_and_its_test_metric
     assert saved.test.confusion.counts[6, 3] == 1  # the neutral sample shaded like happy
     assert saved.test.confusion.accuracy == pytest.approx(0.75)
     assert [report.epoch for report in epochs] == [1, 2, 3]
+
+
+def test_parity_is_checked_on_the_first_256_validation_samples(tmp_path: Path) -> None:
+    log: list[str] = []
+    big = dataclasses.replace(job(log), validation=RecordingDataset("validation", dataset([3] * 300), log))
+    train_model(
+        big,
+        trainer=ScriptedTrainer(log, SUMMARY),
+        scorer_for=lambda _: NearestShadeScorer(),
+        store=InMemoryModelStore(tmp_path),
+        on_epoch=lambda _: None,
+    )
+    assert PARITY_SAMPLES == 256  # EXP-02
+    assert "predict:256" in log
 
 
 def test_a_mismatched_export_fails_before_the_test_split_is_read_and_saves_no_card(tmp_path: Path) -> None:

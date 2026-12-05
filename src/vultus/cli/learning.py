@@ -227,6 +227,10 @@ def train(  # noqa: PLR0913 - one parameter per CLI option
             source=source, path=path, val_path=val_path, val_fraction=val_fraction, test_path=test_path,
             name=name, config=config,
         )  # fmt: skip
+        if device is Device.AUTO and trainer.device == "cpu":
+            typer.echo("warning: PyTorch sees no CUDA device; training on the CPU will be slow")
+        if job.test is job.validation:
+            typer.echo("warning: no --test-path; the card's test metrics are the validation set's")
         typer.echo(
             f"training {name} on {trainer.device}: {len(job.train)} train / {len(job.validation)} validation"
         )

@@ -123,12 +123,14 @@ real download + counts table above (heavy).
 2. **TRN-02** WHEN trained twice on CPU with the same seed and data THEN the exported probabilities SHALL be identical.
 3. **TRN-03** Class imbalance SHALL be handled with class weights `w_c = (N / (K · n_c))^p` (default `p = 0.5`,
    classes with `n_c = 0` → weight 0, mean weight over present classes = 1).
-4. **TRN-04** The checkpoint kept SHALL be the epoch with the best validation accuracy; the test split SHALL NOT be
-   read before training ends.
+4. **TRN-04** The checkpoint kept SHALL be the epoch with the best validation accuracy (the first, on ties); no
+   test-split sample SHALL be read through the dataset port before the model is exported and its parity proven.
+   (A prepared `.npz` split may be opened and validated up front, so a bad file fails before a long run.)
 5. **EXP-01** Export SHALL write `models/expression/<name>.onnx` with input `faces` float32 `[N, 1, 48, 48]`
    (grey 0..255, dynamic N) and output `scores` float32 `[N, 7]` = probabilities in `tuple(Expression)` order.
-6. **EXP-02** WHEN exported THEN ONNX Runtime (CPU) and PyTorch SHALL agree on top-1 for every sample of a batch
-   of ≥ 256 validation samples and on every probability within 1e-4; otherwise export SHALL fail (`ExportMismatchError`).
+6. **EXP-02** WHEN exported THEN ONNX Runtime (CPU) and PyTorch SHALL agree on top-1 for every sample of the first
+   `min(256, |validation|)` validation samples and on every probability within 1e-4; otherwise export SHALL fail
+   (`ExportMismatchError`).
 7. **EXP-03** A card `models/expression/<name>.json` SHALL sit next to the model with: schema version, model file
    name + SHA-256, input/output spec, class order (= `tuple(Expression)` values, AD-012), face-crop policy, grey
    conversion + resize, training provenance (dataset, seed, epochs, best epoch, versions) and test metrics.
@@ -151,7 +153,8 @@ real download + counts table above (heavy).
    **exported ONNX** (what M6 ships) and print accuracy, balanced accuracy, per-class P/R/F1/support and the matrix.
 4. **EVL-04** WHEN the dataset is empty THEN evaluation SHALL fail with a clear message.
 5. **EVL-05** `vlts train` SHALL end by evaluating the exported model on the test split (FER+ test, or `--test-path`
-   for folders) and record the result in the card.
+   for folders) and record the result in the card. A folder run without `--test-path` SHALL warn, and its card's
+   test split SHALL read "validation (no test set given)".
 
 **Independent Test**: Hypothesis properties on the matrix and metrics (fast); `vlts evaluate` on a tiny ONNX built
 with `onnx.helper` (fast).

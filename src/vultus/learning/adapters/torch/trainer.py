@@ -50,6 +50,12 @@ def _tensor(array: NDArray[np.uint8] | NDArray[np.int64] | NDArray[np.float32]) 
     return torch.from_numpy(array)  # pyright: ignore[reportUnknownMemberType]
 
 
+def weighted_loss(train: LabelledArrays, config: TrainingConfig) -> nn.CrossEntropyLoss:
+    """Cross-entropy with the class weights of `train` (TRN-03) and the configured label smoothing."""
+    weights = _tensor(class_weights(train.counts(), config.class_weight_power))
+    return nn.CrossEntropyLoss(weight=weights, label_smoothing=config.label_smoothing)
+
+
 def _batches(count: int, size: int) -> Iterator[slice]:
     for start in range(0, count, size):
         yield slice(start, min(start + size, count))
@@ -92,8 +98,7 @@ class TorchExpressionTrainer:
         pixels = train.images.astype(np.float64) / 255.0
         mean, std = float(pixels.mean()), float(pixels.std()) or 1.0
         net = ExpressionNet(self._widths).to(device)
-        weights = _tensor(class_weights(train.counts(), config.class_weight_power)).to(device)
-        loss_of = nn.CrossEntropyLoss(weight=weights, label_smoothing=config.label_smoothing)
+        loss_of = weighted_loss(train, config).to(device)
         optimiser = torch.optim.AdamW(
             net.parameters(), lr=config.learning_rate, weight_decay=config.weight_decay
         )

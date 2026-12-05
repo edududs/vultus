@@ -199,3 +199,14 @@ Deviations from design.md (none changes a spec requirement):
 - `torch.onnx.export(dynamo=True, external_data=False, verbose=False)`: one self-contained `.onnx`; verbose
   off because its emoji progress lines crash a cp1252 Windows console.
 - On Windows `CUDA_VISIBLE_DEVICES=""` does not hide the GPU; the fail-fast test uses `-1`.
+
+### Verification fix 1 (Verifier FAIL, `dca8dc6`: 5 of 22 mutants survived)
+
+- Heavy torch tests now train on learnable data (val 0.857 vs 1/7 chance) with a seed whose best epoch (7) is not
+  the last (8), asserted as a premise; the deployable's `/255 → normalise → softmax` checked against an independent
+  formula; the loss built by a new `weighted_loss()` asserted to carry `class_weights(...)` (M18, M20, M22).
+- Parity sample count asserted through the fake (`predict:256` on 300 validation samples) (M13); FER+ alignment
+  threshold pinned at exactly 0.5 (pass) and 1/3 (fail) (M15). The five mutants re-run: all killed.
+- `vlts train` warns when `--device auto` falls back to the CPU and when a folder run has no `--test-path`.
+- Spec precision: TRN-04 (no test sample read through the port before export; opening the file up front is
+  allowed), EXP-02 (`min(256, |validation|)` samples), EVL-05 (folder run without a test set).

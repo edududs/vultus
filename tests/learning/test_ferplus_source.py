@@ -112,6 +112,21 @@ def test_prepare_refuses_a_mirror_that_does_not_line_up_and_writes_nothing(tmp_p
     assert not (tmp_path / "out").exists()
 
 
+ANGRY_VOTES = ROWS["valid"][0][1]
+
+
+def test_prepare_accepts_a_split_whose_labels_agree_on_exactly_half(tmp_path: Path) -> None:
+    rows = {**ROWS, "valid": [(0, ANGRY_VOTES), (3, ANGRY_VOTES)]}  # 1 of 2 kept rows agree
+    reports = prepare(write_raw(tmp_path / "raw", rows), tmp_path / "out")
+    assert reports[1].agreement == 0.5
+
+
+def test_prepare_refuses_a_split_whose_labels_agree_on_a_third(tmp_path: Path) -> None:
+    rows = {**ROWS, "valid": [(0, ANGRY_VOTES), (3, ANGRY_VOTES), (3, ANGRY_VOTES)]}
+    with pytest.raises(DatasetError, match=r"agree on 0\.33 < 0\.5"):
+        prepare(write_raw(tmp_path / "raw", rows), tmp_path / "out")
+
+
 def test_prepare_refuses_a_split_whose_row_count_differs_from_fer_plus(tmp_path: Path) -> None:
     raw = write_raw(tmp_path / "raw")
     write_parquet(raw / "fer2013-hf/test.parquet", [1], [pixels("test", 0)])
