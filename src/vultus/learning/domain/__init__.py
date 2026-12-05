@@ -14,7 +14,7 @@ from .model_card import (
 )
 from .sample import LabelledSample
 from .split import class_weights, stratified_holdout
-from .training import EpochReport, TrainingConfig, TrainingSummary
+from .training import EpochReport, TrainingConfig, TrainingSummary, is_better
 
 __all__ = [
     "CARD_SCHEMA",
@@ -35,6 +35,7 @@ __all__ = [
     "TrainingProvenance",
     "TrainingSummary",
     "class_weights",
+    "is_better",
     "majority_label",
     "stratified_holdout",
 ]

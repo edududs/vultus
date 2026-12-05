@@ -204,6 +204,8 @@ class ScriptedTrainer:
     def __init__(self, log: list[str], summary: TrainingSummary) -> None:
         self._log = log
         self._summary = summary
+        self.predicted: list[np.ndarray] = []
+        """Every batch `predict` was given, in order."""
 
     def fit(
         self,
@@ -219,6 +221,7 @@ class ScriptedTrainer:
 
     def predict(self, images: np.ndarray) -> np.ndarray:
         self._log.append(f"predict:{len(images)}")
+        self.predicted.append(images)
         return shade_scores(images)
 
     def export(self, path: Path) -> None:

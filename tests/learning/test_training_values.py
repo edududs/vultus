@@ -15,6 +15,7 @@ from vultus.learning.domain import (
     LabelledArrays,
     TrainingConfig,
     TrainingSummary,
+    is_better,
 )
 from vultus.shared.domain import InvalidValueError
 
@@ -105,3 +106,17 @@ def test_summary_keeps_a_valid_best_epoch() -> None:
 def test_summary_rejects_out_of_range_values(args: tuple[int, float, int, str]) -> None:
     with pytest.raises(InvalidValueError):
         TrainingSummary(*args)
+
+
+accuracies = st.floats(min_value=0.0, max_value=1.0)
+
+
+@given(accuracies)
+def test_a_tie_keeps_the_earlier_epoch(accuracy: float) -> None:
+    assert not is_better(accuracy, accuracy)
+
+
+@given(accuracies, accuracies)
+def test_only_a_strictly_higher_accuracy_is_better(candidate: float, best: float) -> None:
+    assert is_better(candidate, best) == (candidate > best)
+    assert not (is_better(candidate, best) and is_better(best, candidate))

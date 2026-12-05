@@ -210,3 +210,10 @@ Deviations from design.md (none changes a spec requirement):
 - `vlts train` warns when `--device auto` falls back to the CPU and when a folder run has no `--test-path`.
 - Spec precision: TRN-04 (no test sample read through the port before export; opening the file up front is
   allowed), EXP-02 (`min(256, |validation|)` samples), EVL-05 (folder run without a test set).
+
+### Verification fix 2 (re-verification `11f35d9`: M19, M26 survived)
+
+- Tie rule moved to a pure domain function `is_better(candidate, best)` (strictly higher; the earlier epoch wins a
+  tie, as in the real run's 0.8829 tie at epochs 44/56), with Hypothesis properties; the trainer uses it (M19).
+- The fake trainer records the batches it predicts; the parity test asserts it received exactly the first 256
+  validation images (M26). Both mutants re-run: killed.

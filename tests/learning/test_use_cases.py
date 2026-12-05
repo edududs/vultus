@@ -15,6 +15,7 @@ from tests.fakes import (
     RecordingDataset,
     ScriptedTrainer,
 )
+from vultus.learning.application.datasets import materialise
 from vultus.learning.application.errors import EmptyDatasetError, ExportMismatchError
 from vultus.learning.application.evaluation import evaluate, predict_classes
 from vultus.learning.application.ports import ExpressionScorer
@@ -190,16 +191,20 @@ def test_training_saves_a_card_describing_the_exported_model_and_its_test_metric
 
 def test_parity_is_checked_on_the_first_256_validation_samples(tmp_path: Path) -> None:
     log: list[str] = []
-    big = dataclasses.replace(job(log), validation=RecordingDataset("validation", dataset([3] * 300), log))
+    validation = dataset([3] * 256 + [6] * 44)  # the first 256 are happy, the rest neutral
+    big = dataclasses.replace(job(log), validation=RecordingDataset("validation", validation, log))
+    trainer = ScriptedTrainer(log, SUMMARY)
     train_model(
         big,
-        trainer=ScriptedTrainer(log, SUMMARY),
+        trainer=trainer,
         scorer_for=lambda _: NearestShadeScorer(),
         store=InMemoryModelStore(tmp_path),
         on_epoch=lambda _: None,
     )
     assert PARITY_SAMPLES == 256  # EXP-02
     assert "predict:256" in log
+    (seen,) = trainer.predicted
+    assert np.array_equal(seen, materialise(validation).images[:256])
 
 
 def test_a_mismatched_export_fails_before_the_test_split_is_read_and_saves_no_card(tmp_path: Path) -> None:

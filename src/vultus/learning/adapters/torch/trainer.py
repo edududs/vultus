@@ -22,6 +22,7 @@ from vultus.learning.domain import (
     TrainingConfig,
     TrainingSummary,
     class_weights,
+    is_better,
 )
 
 from .augment import augment
@@ -130,7 +131,7 @@ class TorchExpressionTrainer:
                 schedule.step()
                 total += loss.detach() * len(index)
             accuracy = self._accuracy(net, validation, mean, std)
-            if accuracy > best_accuracy:
+            if is_better(accuracy, best_accuracy):
                 best_accuracy, best_epoch, best_state = accuracy, epoch, copy.deepcopy(net.state_dict())
             on_epoch(EpochReport(epoch, float(total) / len(train), accuracy, time.perf_counter() - started))
 

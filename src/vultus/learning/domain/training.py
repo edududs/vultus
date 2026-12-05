@@ -83,3 +83,9 @@ class TrainingSummary:
             f"best_val_accuracy must be in [0, 1], got {self.best_val_accuracy}",
         )
         _require(bool(self.device), "device must be named")
+
+
+def is_better(candidate: float, best: float) -> bool:
+    """Whether a validation accuracy replaces the best so far: only when strictly higher, so on ties the
+    earlier epoch is kept (TRN-04)."""
+    return candidate > best
