@@ -9,7 +9,7 @@ from collections.abc import Callable, Sequence
 import cv2
 import typer
 
-from vultus.capture.adapters.hardware.probe import monitors, openable_cameras
+from vultus.capture.adapters.hardware.probe import CameraInfo, MonitorInfo, monitors, openable_cameras
 from vultus.output.adapters.hardware.capture_exclusion import exclusion_support
 
 type Probe = tuple[str, Callable[[], str]]
@@ -33,15 +33,18 @@ def package_version(name: str) -> Callable[[], str]:
     return lambda: importlib.metadata.version(name)
 
 
-def cameras_status() -> str:
-    cameras = openable_cameras()
+def cameras_status(probe: Callable[[], Sequence[CameraInfo]] = openable_cameras) -> str:
+    cameras = probe()
     return ", ".join(f"{camera.index} ({camera.width}x{camera.height})" for camera in cameras) or "none"
 
 
-def monitors_status() -> str:
-    return ", ".join(
-        f"{monitor.number}: {monitor.width}x{monitor.height} at ({monitor.left}, {monitor.top})"
-        for monitor in monitors()
+def monitors_status(probe: Callable[[], Sequence[MonitorInfo]] = monitors) -> str:
+    return (
+        ", ".join(
+            f"{monitor.number}: {monitor.width}x{monitor.height} at ({monitor.left}, {monitor.top})"
+            for monitor in probe()
+        )
+        or "none"
     )
 
 

@@ -1,6 +1,7 @@
 """CLI-01, CLI-02, REC-03..05 and the edge cases of `vlts run`, end to end and headless (`--no-window`)."""
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
@@ -12,6 +13,7 @@ from tests.fakes import ListFrameSource
 from tests.golden import GOLDEN_FRAMES, GOLDEN_HEIGHT, GOLDEN_WIDTH, golden_frame
 from vultus.cli import run as run_module
 from vultus.cli.app import app
+from vultus.cli.run import SourceKind, WindowOptions, window_options
 from vultus.shared.domain import Frame
 
 runner = CliRunner()
@@ -90,11 +92,17 @@ def test_a_video_without_frames_runs_zero_frames(tmp_path: Path) -> None:
         (["--source", "video", "--path", "{video}", "--record", "{nowhere}/out.mp4"], "does not exist"),
         (["--source", "tv"], "tv"),
         (["--path", "{video}"], "--source"),
+        (["--source", "webcam", "--camera", "-1"], "--camera"),
+        (["--source", "screen", "--monitor", "-1"], "--monitor"),
     ],
 )
 def test_usage_errors_exit_2_before_anything_opens(
-    golden_video: Path, tmp_path: Path, args: list[str], complaint: str
+    golden_video: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, args: list[str], complaint: str
 ) -> None:
+    opened: list[str] = []
+    for name in ("WebcamSource", "ScreenSource", "VideoFileSource", "ImageFileSource"):
+        # finite stand-ins: a check that stopped refusing would run to the end, not hang on a live device
+        monkeypatch.setattr(run_module, name, stand_in(name, opened))
     values = {
         "video": golden_video,
         "missing": tmp_path / "missing.mp4",
@@ -107,6 +115,7 @@ def test_usage_errors_exit_2_before_anything_opens(
     assert code == 2
     assert complaint in plain(err)
     assert out == ""
+    assert opened == []
     assert list(tmp_path.iterdir()) == []
 
 
@@ -120,6 +129,29 @@ def test_an_undecodable_video_exits_1_naming_it(tmp_path: Path) -> None:
     assert out == ""
     assert err.startswith("vlts: error: ")
     assert "garbage.mp4" in err
+
+
+def stand_in(name: str, opened: list[str]) -> Callable[..., ListFrameSource]:
+    def open_source(*_: object, **__: object) -> ListFrameSource:
+        opened.append(name)
+        return ListFrameSource([Frame(0, 0.0, golden_frame(0))])
+
+    return open_source
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("webcam", WindowOptions(exclude_from_capture=False, paced=False)),
+        ("video", WindowOptions(exclude_from_capture=False, paced=True)),
+        ("image", WindowOptions(exclude_from_capture=False, paced=False)),
+        ("screen", WindowOptions(exclude_from_capture=True, paced=False)),
+    ],
+)
+def test_only_the_screen_is_hidden_from_capture_and_only_a_video_is_paced(
+    source: str, expected: WindowOptions
+) -> None:
+    assert window_options(SourceKind(source)) == expected
 
 
 class ExplodingSource(ListFrameSource):
@@ -186,20 +218,24 @@ def test_an_image_stays_on_screen_until_the_user_quits(golden_image: Path) -> No
 
     from vultus.output.adapters.hardware.capture_exclusion import find_own_window  # noqa: PLC0415
 
+    pressed_at: list[float] = []
+
     def quit_after(seconds: float) -> None:
         time.sleep(seconds)
         hwnd = find_own_window("Vultus")
-        assert hwnd is not None
-        ctypes.WinDLL("user32").PostMessageW(hwnd, 0x0102, ord("q"), 0)  # WM_CHAR
+        if hwnd is not None:  # no window any more: the run did not hold it; asserted below
+            ctypes.WinDLL("user32").PostMessageW(hwnd, 0x0102, ord("q"), 0)  # WM_CHAR
+            pressed_at.append(time.perf_counter())
 
     presser = threading.Thread(target=quit_after, args=(0.6,))
-    started = time.perf_counter()
     presser.start()
     code, out, _ = vlts("--source", "image", "--path", golden_image)
+    returned_at = time.perf_counter()
     presser.join()
 
     assert (code, out[: len("frames: 1  ")]) == (0, "frames: 1  ")
-    assert time.perf_counter() - started >= 0.6
+    assert pressed_at, "the window was gone before the user pressed q"
+    assert returned_at >= pressed_at[0]
 
 
 @pytest.mark.heavy

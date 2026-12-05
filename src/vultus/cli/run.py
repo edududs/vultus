@@ -1,6 +1,7 @@
 """`vlts run`: open a source, show and/or record it, close everything opened (CLI-01, CLI-02)."""
 
 from contextlib import ExitStack, closing
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
@@ -36,6 +37,17 @@ class SourceKind(StrEnum):
 FILE_SOURCES = frozenset({SourceKind.VIDEO, SourceKind.IMAGE})
 
 
+@dataclass(frozen=True, slots=True)
+class WindowOptions:
+    exclude_from_capture: bool
+    paced: bool
+
+
+def window_options(source: SourceKind) -> WindowOptions:
+    """Only the screen needs hiding from its own capture (EXC-01/03); only a file needs pacing (OUT-04)."""
+    return WindowOptions(exclude_from_capture=source is SourceKind.SCREEN, paced=source is SourceKind.VIDEO)
+
+
 def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
     *,
     source: Annotated[SourceKind, typer.Option(help="Where frames come from.")],
@@ -57,9 +69,8 @@ def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
             sinks: list[FrameSink] = []
             window: LiveWindow | None = None
             if not no_window:
-                window = LiveWindow(
-                    exclude_from_capture=source is SourceKind.SCREEN, paced=source is SourceKind.VIDEO
-                )
+                options = window_options(source)
+                window = LiveWindow(exclude_from_capture=options.exclude_from_capture, paced=options.paced)
                 sinks.append(stack.enter_context(closing(window)))
             if record is not None:
                 sinks.append(stack.enter_context(closing(VideoFileSink(record))))

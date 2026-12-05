@@ -6,8 +6,17 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from vultus.capture.adapters.hardware.probe import CameraInfo, MonitorInfo
 from vultus.cli.app import app
-from vultus.cli.doctor import LABEL_WIDTH, PROBES, exclusion_status, onnx_runtime_status, report
+from vultus.cli.doctor import (
+    LABEL_WIDTH,
+    PROBES,
+    cameras_status,
+    exclusion_status,
+    monitors_status,
+    onnx_runtime_status,
+    report,
+)
 from vultus.output.adapters.hardware.capture_exclusion import exclusion_support
 
 
@@ -83,3 +92,19 @@ def test_vlts_doctor_reports_this_machine_and_exits_0() -> None:
     assert "2: " in lines["monitors"]
     assert lines["capture exclusion"] == "available"
     assert not any(value.startswith("error:") for value in lines.values())
+
+
+def test_cameras_read_index_and_size_or_none() -> None:
+    assert cameras_status(list) == "none"
+    assert (
+        cameras_status(lambda: [CameraInfo(0, 1280, 720), CameraInfo(1, 640, 480)])
+        == "0 (1280x720), 1 (640x480)"
+    )
+
+
+def test_monitors_read_number_size_and_position_or_none() -> None:
+    assert monitors_status(list) == "none"
+    assert (
+        monitors_status(lambda: [MonitorInfo(1, 1920, 1080, -1920, 0), MonitorInfo(2, 1920, 1080, 0, 0)])
+        == "1: 1920x1080 at (-1920, 0), 2: 1920x1080 at (0, 0)"
+    )
