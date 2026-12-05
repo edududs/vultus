@@ -22,7 +22,7 @@
 - **Status**: active
 
 ### AD-003
-- **Decision**: DDD + hexagonal, context-first (`shared, capture, tracking, face, learning, runtime, output, cli`), each `domain/application/adapters`. Ports are `typing.Protocol`. Manual composition root in `cli/` (no DI container). An architecture test enforces import rules.
+- **Decision**: DDD + hexagonal, context-first (`shared, capture, tracking, face, learning, runtime, output, cli`), each `domain/application/adapters`. Ports are `typing.Protocol`. Manual composition root in `cli/` (no DI container). An architecture test enforces import rules; any context's adapters may import `vultus.shared.adapters` (shared infra: downloads, ORT session), other cross-context adapter imports stay forbidden (amended by M2).
 - **Reason**: Swappable vendors (1 adapter + config), testable core; ~10 ports don't justify a container.
 - **Trade-off**: More files than a flat script.
 - **Scope**: `src/vultus/**`
@@ -38,7 +38,7 @@
 - **Status**: active
 
 ### AD-005
-- **Decision**: All inference runs on ONNX Runtime (CUDA EP, CPU fallback). PyTorch is used only for training, inside `learning/adapters`. Exceptions named in AD-006: YuNet (OpenCV DNN) and MediaPipe (own runtime). One CUDA major for both: **CUDA 13** (`onnxruntime-gpu` 1.32 needs cu13 runtime/cuDNN → torch from the `cu130` index; amended 2026-12-05 by M5).
+- **Decision**: All inference runs on ONNX Runtime (CUDA EP, CPU fallback). PyTorch is used only for training, inside `learning/adapters`. Runtime dep `onnxruntime-gpu[cuda,cudnn]`; sessions are built in `shared.adapters.onnx_runtime` (calls `preload_dlls()`, else CUDA silently falls back to CPU). Exceptions named in AD-006: YuNet (OpenCV DNN) and MediaPipe (own runtime). One CUDA major for both: **CUDA 13** (`onnxruntime-gpu` 1.32 needs cu13 runtime/cuDNN → torch from the `cu130` index; amended 2026-12-05 by M5).
 - **Reason**: One fast, light runtime for every model; production-style export flow.
 - **Trade-off**: Export step; torch still a (dev/train) dependency.
 - **Scope**: `tracking`, `face`, `learning`
@@ -46,7 +46,7 @@
 - **Status**: active
 
 ### AD-006
-- **Decision**: Stack per stage — person: RTMDet/YOLOX via `rtmlib` (later RTMPose); tracking: own ByteTrack; face: YuNet (`cv2.FaceDetectorYN`); landmarks: MediaPipe Face Landmarker; expression: own CNN; screen: `mss` + `WDA_EXCLUDEFROMCAPTURE` on our window.
+- **Decision**: Stack per stage — person: YOLOX-tiny ONNX via an own thin ORT adapter (amended by M2: rtmlib returns no scores, is untyped, unverified downloads; later RTMPose); tracking: own ByteTrack; face: YuNet (`cv2.FaceDetectorYN`); landmarks: MediaPipe Face Landmarker; expression: own CNN; screen: `mss` + `WDA_EXCLUDEFROMCAPTURE` on our window.
 - **Reason**: Permissive, ONNX-friendly, fast on a 4050; own tracker is small and property-testable.
 - **Trade-off**: Maintain own tracker.
 - **Scope**: adapters of `capture`, `tracking`, `face`
