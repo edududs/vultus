@@ -1,11 +1,22 @@
 """Hand-written, fully typed fakes: one per port (AD-010). No mocks."""
 
-from collections.abc import Mapping, Sequence
+import hashlib
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 
 import numpy as np
 
 from vultus.face.domain import ExpressionPrediction, Face, FaceLandmarks
-from vultus.learning.domain import LabelledSample
+from vultus.learning.application.ports import LabelledDataset
+from vultus.learning.domain import (
+    CLASS_COUNT,
+    EpochReport,
+    ExpressionModelCard,
+    LabelledArrays,
+    LabelledSample,
+    TrainingConfig,
+    TrainingSummary,
+)
 from vultus.output.domain import SinkSignal
 from vultus.shared.domain import Expression, Frame, SceneAnalysis
 from vultus.tracking.domain import Detection, Track
@@ -154,3 +165,103 @@ class RecordingWindow:
         RecordingWindow.holds += 1
 
     def close(self) -> None: ...
+
+
+SHADE_STEP = 40
+"""Shade-coded synthetic faces: an image of uniform shade `SHADE_STEP * c` belongs to class `c`."""
+
+
+def shade_scores(images: np.ndarray) -> np.ndarray:
+    """One-hot probabilities for the class whose shade is nearest each image's mean pixel."""
+    means = images.reshape(len(images), -1).mean(axis=1)
+    classes = np.clip(np.rint(means / SHADE_STEP), 0, CLASS_COUNT - 1).astype(np.intp)
+    scores = np.zeros((len(images), CLASS_COUNT), dtype=np.float32)
+    scores[np.arange(len(images)), classes] = 1.0
+    return scores
+
+
+class NearestShadeScorer:
+    """Scores shade-coded faces perfectly; `flip` reverses the class order (a broken export)."""
+
+    def __init__(self, *, flip: bool = False) -> None:
+        self._flip = flip
+
+    def score(self, images: np.ndarray) -> np.ndarray:
+        scores = shade_scores(images)
+        return np.ascontiguousarray(scores[:, ::-1]) if self._flip else scores
+
+
+class ScriptedTrainer:
+    """Learns nothing: predicts like `NearestShadeScorer`, reports every epoch and logs each call."""
+
+    def __init__(self, log: list[str], summary: TrainingSummary) -> None:
+        self._log = log
+        self._summary = summary
+        self.predicted: list[np.ndarray] = []
+        """Every batch `predict` was given, in order."""
+
+    def fit(
+        self,
+        train: LabelledArrays,
+        validation: LabelledArrays,
+        config: TrainingConfig,
+        on_epoch: Callable[[EpochReport], None],
+    ) -> TrainingSummary:
+        self._log.append(f"fit:{len(train)}:{len(validation)}")
+        for epoch in range(1, config.epochs + 1):
+            on_epoch(EpochReport(epoch, 1.0 / epoch, 0.5, 0.0))
+        return self._summary
+
+    def predict(self, images: np.ndarray) -> np.ndarray:
+        self._log.append(f"predict:{len(images)}")
+        self.predicted.append(images)
+        return shade_scores(images)
+
+    def export(self, path: Path) -> None:
+        self._log.append("export")
+        path.write_bytes(b"not really onnx")
+
+    @property
+    def versions(self) -> tuple[tuple[str, str], ...]:
+        return (("scripted", "1"),)
+
+
+class RecordingDataset:
+    """Wraps a dataset and logs `read:<name>` the first time any sample is read."""
+
+    def __init__(self, name: str, dataset: LabelledDataset, log: list[str]) -> None:
+        self._name = name
+        self._dataset = dataset
+        self._log = log
+
+    def __len__(self) -> int:
+        return len(self._dataset)
+
+    def __getitem__(self, index: int) -> LabelledSample:
+        entry = f"read:{self._name}"
+        if entry not in self._log:
+            self._log.append(entry)
+        return self._dataset[index]
+
+    @property
+    def classes(self) -> tuple[Expression, ...]:
+        return self._dataset.classes
+
+
+class InMemoryModelStore:
+    """Model files under `root`; cards kept in memory, in save order."""
+
+    def __init__(self, root: Path) -> None:
+        self._root = root
+        self.cards: list[ExpressionModelCard] = []
+
+    def model_path(self, name: str) -> Path:
+        self._root.mkdir(parents=True, exist_ok=True)
+        return self._root / f"{name}.onnx"
+
+    def digest(self, path: Path) -> str:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def save_card(self, card: ExpressionModelCard) -> Path:
+        self.cards.append(card)
+        return self._root / f"{card.name}.json"

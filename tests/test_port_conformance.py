@@ -22,7 +22,12 @@ from tests.fakes import (
 from vultus.capture.application.ports import FrameSource
 from vultus.face.application.ports import ExpressionClassifier, FaceDetector, FaceLandmarker
 from vultus.face.domain import Face
-from vultus.learning.application.ports import LabelledDataset
+from vultus.learning.application.ports import (
+    ExpressionScorer,
+    ExpressionTrainer,
+    LabelledDataset,
+    ModelStore,
+)
 from vultus.learning.domain import LabelledSample
 from vultus.output.application.ports import EventSink, FrameSink
 from vultus.runtime.application.ports import PipelineRunner
@@ -43,6 +48,9 @@ PORTS: tuple[type, ...] = (
     FaceLandmarker,
     ExpressionClassifier,
     LabelledDataset,
+    ExpressionTrainer,
+    ExpressionScorer,
+    ModelStore,
     PipelineRunner,
 )
 
