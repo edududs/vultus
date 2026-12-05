@@ -22,6 +22,20 @@ $ uv run vlts --version
 vultus 0.1.0
 ```
 
+## Pretrained models
+
+No weights live in this repository. `vlts models pull` downloads each pretrained model from its official
+source, checks its SHA-256 and stores it under `models/` (`--models-dir` or `VLTS_MODELS_DIR` to change it).
+Running it again downloads only what is missing or does not match.
+
+```console
+$ uv run vlts models pull
+person-yolox-tiny: downloading https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/yolox_tiny_8xb8-300e_humanart-6f3252f9.zip
+person-yolox-tiny: downloaded models/person-yolox-tiny/yolox_tiny_humanart.onnx
+$ uv run vlts models list
+person-yolox-tiny  present  Apache-2.0  models/person-yolox-tiny/yolox_tiny_humanart.onnx
+```
+
 ## Train the expression model
 
 Vultus classifies seven expressions — angry, disgust, fear, happy, sad, surprise, neutral — with a small

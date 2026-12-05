@@ -45,7 +45,7 @@ appear on screen with a provisional ID until ByteTrack arrives in M3.
 | Disabling detection | `--no-detect` flag | Brief leaves it to M2; also lets M1 behaviour be run unchanged | y |
 | Score threshold | 0.5, constant in the adapter | Sane default for a person-only head; tunable later without a contract change | y |
 | Provisional IDs | per frame, `1..n` left to right by box centre; documented as replaced by M3 | Brief; known break of the `Tracker` "never reused" clause, accepted until M3 | proposed at checkpoint 1 |
-| Corrupt model at load time | adapter only checks presence; an ORT load failure is reported with the same pull hint | Hashing on every start would add latency; `models list` finds corrupt files | y |
+| Missing vs corrupt model when a stage opens it | `require_model` verifies the SHA-256: absent → `MissingModelError` (warn, skip the stage); other hash or unloadable ONNX → `CorruptModelError` (exit 1). Project-wide policy | Project master, 2026-12-05 (M4 follows it); hashing 20 MB once at start costs a few ms | y |
 | CUDA unavailable | one warning naming the reason, inference on CPU | NFR-08 spirit: degrade, never crash | y |
 
 **Open questions:** none — all resolved or logged above.
@@ -69,7 +69,7 @@ their official sources and proves they are the pinned files, so that every stage
 6. **MOD-06** WHEN one model of several fails (network error, hash mismatch) THEN the others SHALL still be pulled and the exit code SHALL be 1 after all were attempted; a network error SHALL leave no partial file.
 7. **MOD-07** WHEN `vlts models list` is run THEN one line per catalogued model SHALL show name, status `present | missing | corrupt`, licence and path, without network access.
 8. **MOD-08** WHEN `--models-dir DIR` is given (or `VLTS_MODELS_DIR` is set) THEN `pull`, `list` and `run` SHALL use DIR instead of `models/`.
-9. **MOD-09** WHEN an adapter needs a model that is not present THEN it SHALL fail with `ModelMissingError` whose message ends with `run: vlts models pull <name>`.
+9. **MOD-09** WHEN an adapter needs a model that is not present THEN `require_model` SHALL raise `MissingModelError`; WHEN the file's SHA-256 is not the pinned one THEN it SHALL raise the distinct `CorruptModelError`; both messages SHALL end with `run: vlts models pull <name>`.
 10. **MOD-10** WHEN a catalogue is built with two assets of the same name THEN construction SHALL fail (programming error, caught by tests).
 
 **Independent Test**: `vlts models pull person-yolox-tiny` on a clean clone writes the ONNX, a second run prints `present`; tests do the same against a local opener with a synthetic zip.
@@ -103,7 +103,7 @@ plainly when they run on the CPU instead.
 3. **DET-03** WHEN a box's score is below the threshold (0.5) or its label is not person (0) THEN it SHALL be dropped; kept detections SHALL be returned sorted by score, highest first, scores in `[0, 1]`.
 4. **DET-04** WHEN a frame contains no person (e.g. a synthetic uniform or golden frame) THEN `detect` SHALL return an empty sequence.
 5. **DET-05** WHEN the detector processes consecutive frames of the same size THEN it SHALL reuse its letterbox and input buffers (no per-frame allocation of large buffers, NFR-03) and never mutate the frame's image (AD-012).
-6. **DET-06** WHEN the model file is missing THEN construction SHALL raise `ModelMissingError` (MOD-09); WHEN it is not a loadable ONNX or its input is not a static `1×3×S×S` THEN construction SHALL raise `ModelLoadError` naming the path and the pull hint.
+6. **DET-06** WHEN the model file is missing THEN construction SHALL raise `MissingModelError` (MOD-09); WHEN it is not a loadable ONNX or its input is not a static `1×3×S×S` THEN construction SHALL raise `CorruptModelError` naming the path and the pull hint.
 
 **Independent Test**: fast — synthetic ONNX returning scripted boxes proves letterbox/rescale/clip/filter end-to-end;
 heavy — real model returns no detection on golden frames, and boxes on a webcam person (manual).

@@ -103,7 +103,7 @@ tests/
 | `pyproject.toml` / `uv.lock` | `onnxruntime-gpu[cuda,cudnn]>=1.32` moves to `[project] dependencies`, removed from `train` (additive for lane B: one line each) |
 | `cli/app.py` | one line: `register_models(app)` (same pattern as `register_learning`) |
 | `tests/test_architecture.py` | `adapter_violations` also permits `vultus.shared.adapters.*` (+ self-test) — proposed AD-003 amendment |
-| M4 (lane C) | declares its `ModelAsset`s in `face/adapters`, appends them to `cli/models.py:CATALOGUE`, opens models with `model_path()` + `inference_session()` |
+| M4 (lane C) | declares its `ModelAsset`s in `face/adapters`, appends them to `cli/models.py:CATALOGUE`, opens models with `require_model()` + `inference_session()` |
 
 ---
 
@@ -120,8 +120,8 @@ tests/
     `names -> tuple[str, ...]` (catalogue order); `select(names: Sequence[str]) -> tuple[ModelAsset, ...]` — empty →
     all; unknown → `UnknownModelError(unknown, known)`; duplicates in `names` collapse, order kept.
 - `errors.py` (+): `UnknownModelError(VultusError)`, `ModelDownloadError(VultusError)`,
-  `ModelMissingError(VultusError)` (message: `model <name> is not at <path>; run: vlts models pull <name>`),
-  `ModelLoadError(VultusError)` (message ends with the same hint). Helper `pull_hint(name) -> str`.
+  `MissingModelError(VultusError)` (message: `model <name> is not at <path>; run: vlts models pull <name>`),
+  `CorruptModelError(VultusError)` (hash mismatch, or an ONNX that cannot be loaded; message ends with the same hint). Helper `pull_hint(name) -> str` (in `model_asset.py`).
 
 ### shared.application
 
@@ -144,13 +144,13 @@ tests/
 - `model_files.py`:
   - `HttpsModelFiles(models_dir: Path, opener: Opener = https_opener)` implements `ModelFiles`
     (`status` = is_file + `sha256_of` compare).
-  - `model_path(asset, models_dir) -> Path` — the stored path, or `ModelMissingError` (MOD-09). Used by every adapter.
+  - `require_model(asset, models_dir) -> Path` — the stored path, verified against its SHA-256; absent → `MissingModelError` (callers warn and skip the stage), other hash → `CorruptModelError` (callers exit 1) — project-wide policy (MOD-09). `status_of(asset, models_dir)` is shared with `HttpsModelFiles.status`.
 - `onnx_runtime.py` (ORT stays inside adapters):
   - `CUDA_FIRST = ("CUDAExecutionProvider", "CPUExecutionProvider")`, `CPU_ONLY`.
   - `OnnxSession(Protocol)` slice: `run`, `get_inputs`, `get_providers`.
   - `inference_session(path: Path, providers: Sequence[str] = CUDA_FIRST) -> OnnxSession` — once per process
     `preload_dlls()` when CUDA is requested (`functools.cache`, exceptions → debug log); `SessionOptions.log_severity_level = 3`
-    (no ORT spew, GPU-03); a load failure → `ModelLoadError(path)`; when CUDA was asked and
+    (no ORT spew, GPU-03); a load failure → `CorruptModelError(path)`; when CUDA was asked and
     `get_providers()[0] != "CUDAExecutionProvider"` → one `logging.warning("… running on the CPU")`.
   - `runtime_summary() -> str` — version + `get_available_providers()` (doctor).
 
@@ -171,11 +171,11 @@ tests/
 - `models.py`: `PERSON_DETECTOR = ModelAsset("person-yolox-tiny", <openmmlab zip url>, "ceb11c07…7250",
   "yolox_tiny_humanart.onnx", "Apache-2.0", archive_member="20230928/yolox_onnx/yolox_tiny_8xb8-300e_humanart-6f3252f9/end2end.onnx")`.
 - `yolox.py`: `YoloxPersonDetector(model: Path, *, providers=CUDA_FIRST, score_threshold=0.5)` — opens the
-  session via `inference_session`; input must be static `[1, 3, S, S]` else `ModelLoadError` (DET-06);
+  session via `inference_session`; input must be static `[1, 3, S, S]` else `CorruptModelError` (DET-06);
   `providers` property (doctor). `detect(frame)`: `letterbox_for` → reused `S×S×3 uint8` canvas filled with 114,
   `cv2.resize` into a reused `h×w×3` buffer (`dst=`), copied into `canvas[:h, :w]` (a strided view is not a valid
   `dst`) → reused `1×3×S×S float32` input via `np.copyto` of the transposed canvas → `run(["dets", "labels"])` → `detections_from` (DET-01..05). Buffers reallocated
-  only when the letterbox changes. `open_person_detector(models_dir, …)` = `model_path(PERSON_DETECTOR, …)` + ctor.
+  only when the letterbox changes. `open_person_detector(models_dir, …)` = `require_model(PERSON_DETECTOR, …)` + ctor.
 - `provisional.py`: `PerFrameTracker` — `update(detections, timestamp) -> provisional_tracks(detections)`.
 
 ### runtime.application
@@ -192,7 +192,7 @@ tests/
   Unknown name → `typer.BadParameter` (exit 2, MOD-05).
 - `run.py` (+): options `--no-detect`, `--models-dir`. Pure `person_model_state(detect: bool, models_dir) ->
   Path | str | None` (path to open / warning text / disabled) tested without ORT; the detector is opened inside the
-  `ExitStack` try so `ModelLoadError` → `vlts: error: …`, exit 1 (RUN-05). Missing → `logging.warning` once (RUN-04).
+  `ExitStack` try so `CorruptModelError` → `vlts: error: …`, exit 1 (RUN-05). Missing → `logging.warning` once (RUN-04).
 - `doctor.py` (+): `onnx runtime` line uses `runtime_summary()`; new `models` line (`name status` per catalogue
   entry, via `HttpsModelFiles.status`); new `inference` line: active providers of a real session on the person
   model, or `not checked: run: vlts models pull person-yolox-tiny` (GPU-04).
@@ -222,8 +222,8 @@ scripted `dets/labels` in input space, built in `tests/onnx_models.py`), `YoloxP
 | Network error / hash mismatch / missing archive member | `ModelDownloadError` per asset; temps removed | `NAME: failed: <reason>`; others continue; exit 1 |
 | Ctrl+C during download | `finally` removes temps | `interrupted`, exit 130 |
 | Model missing at `vlts run` | warning with pull hint | runs without boxes |
-| Model missing when an adapter is built directly | `ModelMissingError` | `vlts: error: … run: vlts models pull <name>`, exit 1 |
-| Corrupt/unsupported model | `ModelLoadError` with hint | message, exit 1, resources closed |
+| Model missing when an adapter is built directly | `MissingModelError` | `vlts: error: … run: vlts models pull <name>`, exit 1 |
+| Corrupt/unsupported model | `CorruptModelError` with hint | message, exit 1, resources closed |
 | CUDA unavailable | CPU session + one warning | slower, works |
 | Malformed model output row | row dropped | fewer boxes, no crash |
 

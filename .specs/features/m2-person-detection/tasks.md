@@ -93,8 +93,8 @@ and `model_store` delegate; the architecture guard permits `vultus.shared.adapte
 
 ### T2: `vlts models pull` and `vlts models list`
 
-**What**: `ModelAsset.archive_member`; `ModelCatalogue`, `AssetStatus`, `UnknownModelError`, `ModelMissingError`,
-`pull_hint`; `ModelFiles` port + `pull_models` use case; `HttpsModelFiles` + `model_path`; `PERSON_DETECTOR` asset;
+**What**: `ModelAsset.archive_member`; `ModelCatalogue`, `AssetStatus`, `UnknownModelError`, `MissingModelError`,
+`pull_hint`; `ModelFiles` port + `pull_models` use case; `HttpsModelFiles` + `require_model`; `PERSON_DETECTOR` asset;
 `cli/models.py` (`pull`, `list`, `--models-dir` / `VLTS_MODELS_DIR`), registered in `app.py`; README "Models" section.
 **Where**: `shared/domain/{model_asset,models,errors}.py`, `shared/application/{ports,models}.py`,
 `shared/adapters/model_files.py`, `tracking/adapters/models.py`, `cli/{models,app}.py`, `tests/shared/*`,
@@ -107,11 +107,11 @@ and `model_store` delegate; the architecture guard permits `vultus.shared.adapte
 - [ ] `archive_member` validation properties (Hypothesis: any safe relative path accepted; `..`, absolute, `\`, `C:` refused)
 - [ ] catalogue: duplicate names refused; `select([])` = all in order; unknown → error listing known names
 - [ ] `pull_models` with a fake: present → no fetch; missing/corrupt → fetch; one failure → others still fetched, outcome `FAILED` carries the reason (identity of the failed asset asserted — L-003)
-- [ ] `HttpsModelFiles` with a local opener serving a synthetic zip: `MISSING → PRESENT`; corrupt file → `CORRUPT` → replaced; `model_path` missing → `ModelMissingError` ending `run: vlts models pull <name>`
+- [ ] `HttpsModelFiles` with a local opener serving a synthetic zip: `MISSING → PRESENT`; corrupt file → `CORRUPT` → replaced; `require_model` missing → `MissingModelError` ending `run: vlts models pull <name>`
 - [ ] CLI: `pull_lines`/`list_lines` cover every outcome line and exit code; CliRunner e2e: `models list` on an empty dir (`missing`), `models pull nope` → exit 2 listing names, `VLTS_MODELS_DIR` honoured
 - [ ] manual: `uv run vlts models pull person-yolox-tiny` downloads and verifies; second run prints `present`
 - [ ] Gate: Full passes
-- [ ] **SendMessage `vultus-master`: T2 committed (hash), how M4 declares assets and uses `model_path`**
+- [ ] **SendMessage `vultus-master`: T2 committed (hash), how M4 declares assets and uses `require_model`**
 
 **Tests**: unit + integration + CLI e2e · **Gate**: full
 **Commit**: `feat(models): pull and list pinned pretrained models`
@@ -130,7 +130,7 @@ logs, CPU-fallback warning); doctor `onnx runtime` + `models` lines; `tests/onnx
 
 **Done when**:
 
-- [ ] fast: CPU session on a synthetic model runs and reports `["CPUExecutionProvider"]`; a non-ONNX file → `ModelLoadError` with path + hint; CUDA asked on a machine/variant without it → exactly one warning (`caplog`)
+- [ ] fast: CPU session on a synthetic model runs and reports `["CPUExecutionProvider"]`; a non-ONNX file → `CorruptModelError` with path + hint; CUDA asked on a machine/variant without it → exactly one warning (`caplog`)
 - [ ] heavy: CUDA-first session on a synthetic model reports `CUDAExecutionProvider` first on the RTX 4050
 - [ ] doctor: `models` line shows `person-yolox-tiny missing|present|corrupt` (fake `ModelFiles`); `onnx runtime` line keeps version + providers
 - [ ] `uv sync` from the new lock works; `uv run vlts doctor` shows CUDA
@@ -174,7 +174,7 @@ model (heavy); heavy "no detection on golden frames" + PERF-01 benchmark (prints
 **Done when**:
 
 - [ ] fast: synthetic graph scripted with boxes in input space → `detect` on a 1280×720 frame returns them rescaled/clipped/filtered exactly (L-001: drives the real call site); same instance on a different frame size still correct; frame image unchanged (AD-012); canvas/input buffers are the same objects across same-size calls (DET-05)
-- [ ] fast: missing model → `ModelMissingError`; dynamic/non-square input → `ModelLoadError`
+- [ ] fast: missing model → `MissingModelError`; dynamic/non-square input → `CorruptModelError`
 - [ ] heavy: golden frames → `()`; PERF-01 median printed and ≤ 33 ms; measured value recorded in this file
 - [ ] Gate: Heavy passes
 

@@ -2,20 +2,26 @@
 
 from .checks import as_array, is_finite_non_negative, is_unit_interval
 from .errors import (
+    CorruptModelError,
     InvalidBoundingBoxError,
     InvalidFrameError,
     InvalidValueError,
+    MissingModelError,
     ModelDownloadError,
+    UnknownModelError,
     VultusError,
 )
 from .expression import Expression, ExpressionReading
 from .frame import Frame
 from .geometry import BoundingBox
-from .model_asset import ModelAsset
+from .model_asset import ModelAsset, pull_hint
+from .models import AssetStatus, ModelCatalogue
 from .scene import FaceObservation, PersonObservation, SceneAnalysis
 
 __all__ = [
+    "AssetStatus",
     "BoundingBox",
+    "CorruptModelError",
     "Expression",
     "ExpressionReading",
     "FaceObservation",
@@ -23,12 +29,16 @@ __all__ = [
     "InvalidBoundingBoxError",
     "InvalidFrameError",
     "InvalidValueError",
+    "MissingModelError",
     "ModelAsset",
+    "ModelCatalogue",
     "ModelDownloadError",
     "PersonObservation",
     "SceneAnalysis",
+    "UnknownModelError",
     "VultusError",
     "as_array",
     "is_finite_non_negative",
     "is_unit_interval",
+    "pull_hint",
 ]
