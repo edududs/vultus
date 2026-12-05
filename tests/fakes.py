@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
+from numpy.typing import NDArray
 
 from vultus.face.domain import ExpressionPrediction, Face, FaceLandmarks
 from vultus.learning.application.ports import LabelledDataset
@@ -108,6 +109,23 @@ class FixedFaceLandmarker:
     def landmarks(self, frame: Frame, face: Face) -> FaceLandmarks | None:
         del frame, face
         return self._landmarks
+
+
+class ScriptedYuNetNet:
+    """Stands in for `cv2.FaceDetectorYN`: returns the same raw rows (or `None`) for every image and remembers
+    every input size set and every image shape it was given."""
+
+    def __init__(self, rows: np.ndarray | None) -> None:
+        self._rows = rows
+        self.input_sizes: list[tuple[int, int]] = []
+        self.shapes: list[tuple[int, ...]] = []
+
+    def setInputSize(self, input_size: tuple[int, int], /) -> None:  # noqa: N802 - OpenCV's method name
+        self.input_sizes.append(input_size)
+
+    def detect(self, image: NDArray[np.uint8], /) -> tuple[int, NDArray[np.float32] | None]:
+        self.shapes.append(image.shape)
+        return 1, None if self._rows is None else self._rows.astype(np.float32)
 
 
 class ConstantExpressionClassifier:
