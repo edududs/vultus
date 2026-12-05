@@ -88,11 +88,11 @@
 ### AD-011
 - **Decision**: Process: a **project master** session owns PROJECT/STATE and validates; each milestone gets its own **milestone master** chat that runs tlc-spec-driven (design → tasks → execute → verifier) and spawns its own sub-agents; checkpoints = design+tasks approval and post-Verifier review (via SendMessage). Parallel lanes use git worktrees. One Conventional Commit per task; only the project master pushes (authorized). The owner is asked only genuinely new, non-deducible questions. Continuity via `## Handoff
 
-- **Feature**: M0, M1 merged (main). Lanes: B `m5-training` (`../vultus-m5`, at checkpoint 2 soon); A `m2-person` (`../vultus-m2`); C `m4-face` (`../vultus-m4`)
-- **Phase / Task**: M2 + M4 Specify; M5 Verifier
-- **Completed**: M0, M1
+- **Feature**: M0, M1, M5 merged (main). Lanes: A `m2-person` (`../vultus-m2`), C `m4-face` (`../vultus-m4`) — chats to open
+- **Phase / Task**: M2 + M4 kickoff
+- **Completed**: M0, M1, M5 (FER+ test acc 0.874; disgust/fear recall 0.50/0.60 — weak spot for R4)
 - **In-progress**: none in this session
-- **Next step**: M5 checkpoint 2 → merge; M2 task 1 (`models pull`) → merge early, tell M4; M2/M4 checkpoint 1 review; then M3 (lane A), M6 after M3+M4+M5
+- **Next step**: kick off M2/M4; M2 task 1 (`models pull`) → merge early, tell M4; checkpoint reviews; then M3 (lane A), M6 after M3+M4
 - **Blockers**: none
 - **Deferred**: iou clamp is dead code (kept as guard); M6 may add `ExpressionPrediction → ExpressionReading` helper; `vlts doctor` camera probe prints an OpenCV `[WARN] can't capture by index` on stderr (cosmetic); DPI scaling ≠ 100 % untested (documented in M1)
 - **Uncommitted files**: none
