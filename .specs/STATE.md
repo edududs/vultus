@@ -38,7 +38,7 @@
 - **Status**: active
 
 ### AD-005
-- **Decision**: All inference runs on ONNX Runtime (CUDA EP, CPU fallback). PyTorch is used only for training, inside `learning/adapters`.
+- **Decision**: All inference runs on ONNX Runtime (CUDA EP, CPU fallback). PyTorch is used only for training, inside `learning/adapters`. One CUDA major for both: **CUDA 13** (`onnxruntime-gpu` 1.32 needs cu13 runtime/cuDNN → torch from the `cu130` index; amended 2026-12-05 by M5).
 - **Reason**: One fast, light runtime for every model; production-style export flow.
 - **Trade-off**: Export step; torch still a (dev/train) dependency.
 - **Scope**: `tracking`, `face`, `learning`
@@ -70,7 +70,7 @@
 - **Status**: active
 
 ### AD-009
-- **Decision**: Tooling: uv, ruff `select=["ALL"]` (line 110, documented ignores), pyright strict, poe tasks (`fix`, `check`, `test`, `coverage`, `hooks`), configs in separate files, local git pre-commit hook, **no CI**. Coverage floor 87 % (hardware adapters excluded).
+- **Decision**: Tooling: uv, ruff `select=["ALL"]` (line 110, documented ignores), pyright strict, poe tasks (`fix`, `check`, `test`, `coverage`, `hooks`), configs in separate files, local git pre-commit hook, **no CI**. Coverage floor 87 % (`*/adapters/hardware/*` and `*/adapters/torch/*` excluded — covered by `heavy` tests, `poe heavy`). Commit messages carry no AI trailer/mention.
 - **Reason**: Owner's standard; no GitHub Actions cost on a repo that may go private.
 - **Trade-off**: Gate relies on local hook discipline.
 - **Scope**: repo
@@ -86,28 +86,13 @@
 - **Status**: active
 
 ### AD-011
-- **Decision**: Process: a **project master** session owns PROJECT/STATE and validates; each milestone gets its own **milestone master** chat that runs tlc-spec-driven (design → tasks → execute → verifier) and spawns its own sub-agents; checkpoints = design+tasks approval and post-Verifier review (via SendMessage). Parallel lanes use git worktrees. One Conventional Commit per task; only the project master pushes (authorized). The owner is asked only genuinely new, non-deducible questions. Continuity via `## Handoff` here + AI Memory.
-- **Reason**: Owner learns in a separate chat; fresh focused context per milestone; sub-agents cannot spawn sub-agents, so masters must be sessions.
-- **Trade-off**: —
-- **Scope**: process
-- **Date**: 2026-12-05
-- **Status**: active
+- **Decision**: Process: a **project master** session owns PROJECT/STATE and validates; each milestone gets its own **milestone master** chat that runs tlc-spec-driven (design → tasks → execute → verifier) and spawns its own sub-agents; checkpoints = design+tasks approval and post-Verifier review (via SendMessage). Parallel lanes use git worktrees. One Conventional Commit per task; only the project master pushes (authorized). The owner is asked only genuinely new, non-deducible questions. Continuity via `## Handoff
 
-### AD-012
-- **Decision**: Cross-context data conventions: (1) value objects take ownership of the ndarrays passed to them — no copy, no `setflags`; callers must not mutate them afterwards; (2) `tuple(Expression)` declaration order (FER2013 order) is the canonical class index for scores, datasets and exported models.
-- **Reason**: NFR-03 buffer reuse without per-frame copies; M5 (training/export) and M6 (inference) must agree without a mapping table.
-- **Trade-off**: Immutability of arrays is a convention, not enforced.
-- **Scope**: all `domain/` types holding arrays; `face`, `learning`
-- **Date**: 2026-12-05
-- **Status**: active
-
-## Handoff
-
-- **Feature**: M0 done (pushed, main @ 5912516). Lanes running: A `m1-capture` (worktree `../vultus-m1`), B `m5-training` (worktree `../vultus-m5`)
-- **Phase / Task**: M1 + M5 milestone masters — Specify
+- **Feature**: M0 done (main pushed; history rewritten 2026-12-05 to drop AI trailers). Lanes: A `m1-capture` (`../vultus-m1`), B `m5-training` (`../vultus-m5`)
+- **Phase / Task**: M1 + M5 checkpoint 1 approved → Execute
 - **Completed**: M0
 - **In-progress**: none in this session
-- **Next step**: review M1/M5 checkpoint-1 messages; after M1 merges, open lane C (M4) and M2
+- **Next step**: wait for checkpoint 2 of M1/M5; merge (expect pyproject/uv.lock/cli/app.py conflicts → re-run `uv lock`); after M1 merges open lane C (M4) and M2 (M2 promotes `onnxruntime-gpu` from the `train` extra to a runtime dep)
 - **Blockers**: none
 - **Deferred (from M0)**: iou clamp is dead code (kept as guard); M6 may add `ExpressionPrediction → ExpressionReading` helper in face domain
 - **Uncommitted files**: none
