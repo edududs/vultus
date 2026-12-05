@@ -14,8 +14,6 @@ import pytest
 from tests.output.test_frame_sink_contract import FrameSinkContract, golden_frames, nobody_in
 from vultus.output.adapters.hardware import window as window_module
 from vultus.output.adapters.hardware.capture_exclusion import (
-    WDA_EXCLUDEFROMCAPTURE,
-    WDA_NONE,
     display_affinity,
     exclude_from_capture,
     find_own_window,
@@ -49,7 +47,7 @@ class TestLiveWindowContract(FrameSinkContract):
         window.close()
 
 
-@pytest.mark.parametrize(("exclude", "affinity"), [(True, WDA_EXCLUDEFROMCAPTURE), (False, WDA_NONE)])
+@pytest.mark.parametrize(("exclude", "affinity"), [(True, 0x11), (False, 0x00)])  # spec EXC-01 literals
 def test_affinity_is_set_only_when_asked(exclude: bool, affinity: int) -> None:  # noqa: FBT001
     title = f"Vultus affinity {exclude}"
     window = LiveWindow(title=title, exclude_from_capture=exclude)

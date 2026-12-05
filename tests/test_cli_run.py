@@ -9,13 +9,12 @@ import numpy as np
 import pytest
 from typer.testing import CliRunner
 
-from tests.fakes import ListFrameSource
+from tests.fakes import ListFrameSource, RecordingWindow
 from tests.golden import GOLDEN_FRAMES, GOLDEN_HEIGHT, GOLDEN_WIDTH, golden_frame
 from vultus.cli import run as run_module
 from vultus.cli.app import app
 from vultus.cli.run import SourceKind, WindowOptions, window_options
-from vultus.output.domain import SinkSignal
-from vultus.shared.domain import Frame, SceneAnalysis
+from vultus.shared.domain import Frame
 
 runner = CliRunner()
 SUMMARY = re.compile(r"frames: (\d+)  fps: (\d+\.\d)\n")
@@ -254,23 +253,6 @@ def test_an_unknown_device_exits_1_naming_it(args: list[str], complaint: str) ->
     assert complaint in err
 
 
-class RecordingWindow:
-    """Stands in for `LiveWindow`: remembers how `vlts run` built it, shows nothing."""
-
-    built: list[dict[str, bool]] = []  # noqa: RUF012 - test-local registry
-
-    def __init__(self, *, exclude_from_capture: bool, paced: bool) -> None:
-        RecordingWindow.built.append({"exclude_from_capture": exclude_from_capture, "paced": paced})
-
-    def show(self, frame: Frame, analysis: SceneAnalysis) -> SinkSignal:
-        del frame, analysis
-        return SinkSignal.CONTINUE
-
-    def hold(self) -> None: ...
-
-    def close(self) -> None: ...
-
-
 @pytest.mark.parametrize(
     ("source", "expected"),
     [
@@ -287,7 +269,7 @@ def test_run_builds_the_window_with_the_options_of_its_source(
     source: str,
     expected: dict[str, bool],
 ) -> None:
-    RecordingWindow.built.clear()
+    RecordingWindow.reset()
     monkeypatch.setattr(run_module, "LiveWindow", RecordingWindow)
     for name in ("WebcamSource", "ScreenSource"):
         monkeypatch.setattr(run_module, name, stand_in(name, []))
@@ -297,3 +279,32 @@ def test_run_builds_the_window_with_the_options_of_its_source(
 
     assert code == 0
     assert RecordingWindow.built == [expected]
+    assert RecordingWindow.holds == (1 if source == "image" else 0)  # only a still image is held (CLI-02)
+
+
+@pytest.mark.heavy
+def test_closing_the_window_ends_an_image_hold(golden_image: Path) -> None:
+    import ctypes  # noqa: PLC0415 - Windows-only, heavy test only
+    import threading  # noqa: PLC0415
+    import time  # noqa: PLC0415
+
+    from vultus.output.adapters.hardware.capture_exclusion import find_own_window  # noqa: PLC0415
+
+    closed_at: list[float] = []
+
+    def close_after(seconds: float) -> None:
+        time.sleep(seconds)
+        hwnd = find_own_window("Vultus")
+        if hwnd is not None:
+            closed_at.append(time.perf_counter())
+            ctypes.WinDLL("user32").PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE: the title-bar X
+
+    closer = threading.Thread(target=close_after, args=(0.6,))
+    closer.start()
+    code, _, _ = vlts("--source", "image", "--path", golden_image)
+    returned_at = time.perf_counter()
+    closer.join()
+
+    assert code == 0
+    assert closed_at, "the window was gone before the user closed it"
+    assert 0 <= returned_at - closed_at[0] < 0.5

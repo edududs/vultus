@@ -130,3 +130,27 @@ class InMemoryLabelledDataset:
     @property
     def classes(self) -> tuple[Expression, ...]:
         return tuple(Expression)
+
+
+class RecordingWindow:
+    """Stands in for the live window: remembers how it was built and how often it was held; shows nothing."""
+
+    built: list[dict[str, bool]] = []  # noqa: RUF012 - class-wide registry, reset per test
+    holds = 0
+
+    def __init__(self, *, exclude_from_capture: bool, paced: bool) -> None:
+        RecordingWindow.built.append({"exclude_from_capture": exclude_from_capture, "paced": paced})
+
+    @classmethod
+    def reset(cls) -> None:
+        cls.built = []
+        cls.holds = 0
+
+    def show(self, frame: Frame, analysis: SceneAnalysis) -> SinkSignal:
+        del frame, analysis
+        return SinkSignal.CONTINUE
+
+    def hold(self) -> None:
+        RecordingWindow.holds += 1
+
+    def close(self) -> None: ...
