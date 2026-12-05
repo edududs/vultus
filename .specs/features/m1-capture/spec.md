@@ -182,14 +182,14 @@ or my screen in a window with FPS, so that I can see what Vultus sees.
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| CAP-01..07 | P1 Watch | Design | Pending |
-| OUT-01..05 | P1 Watch | Design | Pending |
-| RUN-01..02 | P1 Watch | Design | Pending |
-| CLI-01..02 | P1 Watch | Design | Pending |
-| EXC-01..04 | P1 Screen exclusion | Design | Pending |
-| REC-01..05 | P1 Record | Design | Pending |
-| DOC-01..03 | P1 Doctor | Design | Pending |
-| TST-01..03 | P1 Contracts | Design | Pending |
+| CAP-01..07 | P1 Watch | Done | Verified |
+| OUT-01..05 | P1 Watch | Done | Verified |
+| RUN-01..02 | P1 Watch | Done | Verified |
+| CLI-01..02 | P1 Watch | Done | Verified |
+| EXC-01..04 | P1 Screen exclusion | Done | Verified |
+| REC-01..05 | P1 Record | Done | Verified |
+| DOC-01..03 | P1 Doctor | Done | Verified |
+| TST-01..03 | P1 Contracts | Done | Verified |
 
 **Coverage:** 31 total (28 + CAP-07, EXC-04, DOC-03 added after verification), mapped in `tasks.md`.
 

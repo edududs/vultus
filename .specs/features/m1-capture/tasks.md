@@ -11,7 +11,7 @@ flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimin
 ---
 
 **Design**: `.specs/features/m1-capture/design.md`
-**Status**: Done (T1–T8 b192e68..4efdc9d; verification fixes 2712ed6, 2390d33, 0499627, 93716af; T9–T11 8ba6010, 5ed09db, 7ba4b97)
+**Status**: Verified — PASS (validation.md). Done (T1–T8 b192e68..4efdc9d; verification fixes 2712ed6, 2390d33, 0499627, 93716af; T9–T11 8ba6010, 5ed09db, 7ba4b97)
 
 ---
 
