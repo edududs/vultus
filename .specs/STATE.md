@@ -54,7 +54,7 @@
 - **Status**: active
 
 ### AD-007
-- **Decision**: Performance: measure first, algorithmic tricks (detect every N frames, batching, FP16, buffer reuse) before concurrency; MVP runner is sequential behind the `PipelineRunner` port; threads/processes only when profiling shows the bottleneck.
+- **Decision**: Performance: measure first, algorithmic tricks (detect every N frames, batching, FP16, buffer reuse) before concurrency; MVP runner is sequential behind the `PipelineRunner` port; threads/processes only when profiling shows the bottleneck. MVP defaults: face landmarks are opt-in (`--landmarks`; MediaPipe is CPU-only on Windows, ~10 ms/face). Missing model → warn with the pull hint and skip the stage; corrupt/mismatched model → exit 1.
 - **Reason**: Optimise the real bottleneck, not a guessed one.
 - **Trade-off**: MVP may run below target until R1.
 - **Scope**: `runtime`
