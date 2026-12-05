@@ -7,7 +7,8 @@ import cv2
 import numpy as np
 import pytest
 
-from vultus.shared.domain import Frame, ModelAsset
+from vultus.shared.adapters.model_files import require_model
+from vultus.shared.domain import Frame, MissingModelError, ModelAsset
 
 MODELS_DIR = Path(__file__).resolve().parents[2] / "models"
 FACE_IMAGE = "VULTUS_FACE_IMAGE"
@@ -15,11 +16,12 @@ FACE_IMAGE = "VULTUS_FACE_IMAGE"
 
 
 def model_file(asset: ModelAsset) -> Path:
-    """The asset's file under the repo's `models/`; skips the test with the pull hint when it is missing."""
-    path = asset.path_in(MODELS_DIR)
-    if not path.is_file():
-        pytest.skip(f"{path} is missing; run: vlts models pull {asset.name}")
-    return path
+    """The asset's verified file under the repo's `models/`; skips the test with the pull hint when it is
+    missing (a corrupt file fails it)."""
+    try:
+        return require_model(asset, MODELS_DIR)
+    except MissingModelError as missing:
+        pytest.skip(str(missing))
 
 
 def face_frame() -> Frame:

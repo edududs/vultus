@@ -135,6 +135,23 @@ class ScriptedYuNetNet:
         return 1, None if self._rows is None else self._rows.astype(np.float32)
 
 
+class ScriptedFitter:
+    """Stands in for MediaPipe: fits the same normalised points (or nothing) to every crop; remembers each RGB
+    crop it was given and how often it was closed."""
+
+    def __init__(self, normalised: NDArray[np.float32] | None) -> None:
+        self._normalised = normalised
+        self.crops: list[NDArray[np.uint8]] = []
+        self.closes = 0
+
+    def fit(self, rgb: NDArray[np.uint8], /) -> NDArray[np.float32] | None:
+        self.crops.append(rgb.copy())
+        return self._normalised
+
+    def close(self) -> None:
+        self.closes += 1
+
+
 class ConstantExpressionClassifier:
     """Reads the same expression, with full confidence, on every face."""
 
