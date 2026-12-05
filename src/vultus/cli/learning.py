@@ -12,20 +12,29 @@ import typer
 
 from vultus.learning.adapters.image_folder import ImageFolderDataset
 from vultus.learning.adapters.npz_dataset import NpzLabelledDataset
-from vultus.learning.application.datasets import materialise
+from vultus.learning.application.datasets import Subset, materialise
 from vultus.learning.application.errors import DatasetError
 from vultus.learning.application.evaluation import evaluate as evaluate_model
 from vultus.learning.application.ports import LabelledDataset
-from vultus.learning.domain import ConfusionMatrix
+from vultus.learning.application.training import TrainingJob, train_model
+from vultus.learning.domain import ConfusionMatrix, EpochReport, TrainingConfig, stratified_holdout
 from vultus.shared.domain import Expression, VultusError
 
 _TRAIN_EXTRA_HINT = "install the train extra: uv sync --extra train"
 FERPLUS_ROOT = Path("data/ferplus")
+MAX_VAL_FRACTION = 0.5
+DEFAULTS = TrainingConfig()
 
 
 class Source(StrEnum):
     FERPLUS = "ferplus"
     FOLDER = "folder"
+
+
+class Device(StrEnum):
+    AUTO = "auto"
+    CUDA = "cuda"
+    CPU = "cpu"
 
 
 class Split(StrEnum):
@@ -38,6 +47,7 @@ def register(app: typer.Typer) -> None:
     dataset = typer.Typer(help="Download and prepare expression datasets.", no_args_is_help=True)
     dataset.command("ferplus")(ferplus)
     app.add_typer(dataset, name="dataset")
+    app.command("train")(train)
     app.command("evaluate")(evaluate)
 
 
@@ -138,3 +148,98 @@ def evaluate(
         f"/{split.value}" if source is Source.FERPLUS else f" {path}"
     )
     typer.echo(format_report(title, matrix))
+
+
+def training_job(  # noqa: PLR0913 - one parameter per CLI option
+    *,
+    source: Source,
+    path: Path | None,
+    val_path: Path | None,
+    val_fraction: float,
+    test_path: Path | None,
+    name: str,
+    config: TrainingConfig,
+) -> TrainingJob:
+    """The datasets of a training run: FER+ splits, or an image folder with a held-out validation share
+    (or `val_path`) and an optional `test_path` (else the validation set stands in for the test)."""
+    if source is Source.FERPLUS:
+        root = path or FERPLUS_ROOT
+        train_set, validation, test = (NpzLabelledDataset(root / f"{split.value}.npz") for split in Split)
+        return TrainingJob(
+            name, "FER2013 images + FER+ majority labels", "ferplus/test", train_set, validation, test, config
+        )
+    if path is None:
+        msg = "--source folder needs --path <root>/<expression>/*.png"
+        raise DatasetError(msg)
+    full = ImageFolderDataset(path)
+    if val_path is not None:
+        train_set, validation = full, ImageFolderDataset(val_path)
+    else:
+        kept, held = stratified_holdout(materialise(full).labels, val_fraction, config.seed)
+        train_set, validation = Subset(full, kept.tolist()), Subset(full, held.tolist())
+    if test_path is not None:
+        return TrainingJob(name, f"image folder {path}", f"folder {test_path}", train_set, validation,
+                           ImageFolderDataset(test_path), config)  # fmt: skip
+    return TrainingJob(name, f"image folder {path}", "validation (no test set given)", train_set, validation,
+                       validation, config)  # fmt: skip
+
+
+def _print_epoch(report: EpochReport, epochs: int) -> None:
+    typer.echo(
+        f"epoch {report.epoch:>3}/{epochs}  loss {report.train_loss:.4f}  "
+        f"val acc {report.val_accuracy:.4f}  {report.seconds:.1f}s"
+    )
+
+
+def train(  # noqa: PLR0913 - one parameter per CLI option
+    *,
+    source: Annotated[Source, typer.Option(help="Prepared FER+ splits or an image folder.")] = Source.FERPLUS,
+    path: Annotated[
+        Path | None, typer.Option(help="FER+ splits folder (default data/ferplus) or image-folder root.")
+    ] = None,
+    val_path: Annotated[Path | None, typer.Option(help="Folder source: validation image folder.")] = None,
+    val_fraction: Annotated[
+        float, typer.Option(help="Folder source: share held out to validate, in (0, 0.5].")
+    ] = 0.1,
+    test_path: Annotated[Path | None, typer.Option(help="Folder source: test image folder.")] = None,
+    name: Annotated[str, typer.Option(help="Model name: <models>/<name>.onnx and .json.")] = "ferplus-cnn",
+    models: Annotated[Path, typer.Option(help="Where models and cards go.")] = Path("models/expression"),
+    epochs: Annotated[int, typer.Option(min=1)] = DEFAULTS.epochs,
+    batch_size: Annotated[int, typer.Option(min=1)] = DEFAULTS.batch_size,
+    learning_rate: Annotated[float, typer.Option(help="Peak learning rate.")] = DEFAULTS.learning_rate,
+    seed: Annotated[int, typer.Option(min=0)] = DEFAULTS.seed,
+    device: Annotated[Device, typer.Option(help="auto: CUDA when PyTorch sees it, else CPU.")] = Device.AUTO,
+) -> None:
+    """Train the expression CNN, export it to ONNX and write its model card next to it."""
+    if not 0.0 < val_fraction <= MAX_VAL_FRACTION:
+        message = f"--val-fraction must be in (0, {MAX_VAL_FRACTION}], got {val_fraction}"
+        raise _fail(message)
+    try:
+        from vultus.learning.adapters.model_store import FileModelStore  # noqa: PLC0415
+        from vultus.learning.adapters.onnx_scorer import OnnxExpressionScorer  # noqa: PLC0415
+        from vultus.learning.adapters.torch.trainer import TorchExpressionTrainer  # noqa: PLC0415 - torch on demand
+    except ImportError as error:
+        raise _fail(_missing(error)) from error
+    try:
+        trainer = TorchExpressionTrainer(device.value)  # device first: fail before reading any data
+        config = TrainingConfig(epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, seed=seed)
+        job = training_job(
+            source=source, path=path, val_path=val_path, val_fraction=val_fraction, test_path=test_path,
+            name=name, config=config,
+        )  # fmt: skip
+        typer.echo(
+            f"training {name} on {trainer.device}: {len(job.train)} train / {len(job.validation)} validation"
+        )
+        card = train_model(
+            job,
+            trainer=trainer,
+            scorer_for=OnnxExpressionScorer,
+            store=FileModelStore(models),
+            on_epoch=lambda report: _print_epoch(report, epochs),
+        )
+    except VultusError as error:
+        raise _fail(str(error)) from error
+    typer.echo(format_report(f"{card.model_file} on {card.test.split}", card.test.confusion))
+    typer.echo(
+        f"model {models / card.model_file} (sha256 {card.model_sha256}) and card {models / f'{name}.json'}"
+    )

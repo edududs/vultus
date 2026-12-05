@@ -15,3 +15,7 @@ class ExportMismatchError(VultusError):
 
 class ModelLoadError(VultusError):
     """A file that should hold an exported expression model cannot be loaded."""
+
+
+class DeviceUnavailableError(VultusError):
+    """The compute device asked for is not there (e.g. `--device cuda` without CUDA)."""
