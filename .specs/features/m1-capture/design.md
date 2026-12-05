@@ -1,7 +1,7 @@
 # M1 — Capture & Display Design
 
 **Spec**: `.specs/features/m1-capture/spec.md` · **Brief**: `brief.md` (binding)
-**Status**: Draft (awaiting project-master approval, checkpoint 1)
+**Status**: Approved (project master, checkpoint 1, 2026-12-05)
 
 Conforms to AD-001..AD-012. No AD is superseded. No new project-level decision is proposed; the only
 contract change is additive (`FrameSource.read()` after `close()` returns `None`).
@@ -127,7 +127,7 @@ tests/
 | Module | API | Spec |
 | ------ | --- | ---- |
 | `errors.py` | `RecordingError(VultusError)` | REC-05 |
-| `annotation.py` | `person_label(p: PersonObservation) -> str` → `"#7"`; `expression_label(r: ExpressionReading) -> str` → `f"{r.expression.value} {round(r.confidence * 100)}%"`; `track_colour(track_id: int) -> tuple[int, int, int]` = `PALETTE[(track_id − 1) % len(PALETTE)]` (8 BGR colours, distinct) | OUT-03 |
+| `annotation.py` | `fps_label(fps: float \| None) -> str` → `"FPS 29.8"` / `"FPS --"` (OUT-05); `person_label(p: PersonObservation) -> str` → `"#7"`; `expression_label(r: ExpressionReading) -> str` → `f"{r.expression.value} {round(r.confidence * 100)}%"`; `track_colour(track_id: int) -> tuple[int, int, int]` = `PALETTE[(track_id − 1) % len(PALETTE)]` (8 BGR colours, distinct) | OUT-03 |
 | `fps.py` | `FpsMeter(alpha=0.1)`: `tick(now: float) -> float \| None` — `None` on the first tick; then `fps = 1/dt` for the second, `fps += alpha · (1/dt − fps)` after; `dt ≤ 0` ticks are ignored (keep previous) | OUT-05 |
 | `pacing.py` | `display_delay(timestamp, first_timestamp, elapsed) -> float` = `max(0, (timestamp − first_timestamp) − elapsed)` seconds | OUT-04 |
 | `recording.py` | `RECORDING_FPS = 30.0`; `frames_due(timestamp, first_timestamp, fps, written) -> int` = `max(0, floor((timestamp − first_timestamp) · fps + 1e-6) + 1 − written)`; `fourcc_for(path: PurePath) -> str \| None` → `"mp4v"` (`.mp4`), `"MJPG"` (`.avi`), case-insensitive, else `None` | REC-02, REC-03 |
@@ -158,13 +158,16 @@ The `1e-6` in `frames_due` absorbs float error of `i / fps` timestamps (e.g. `(2
     `os.getpid()` and text is `title` → `SetWindowDisplayAffinity(hwnd, 0x11)`; returns `None` on success or the
     failure reason (`"window not found"`, `"SetWindowDisplayAffinity failed: <winerror>"`, or the support reason).
   - `display_affinity(title) -> int | None` — read-back for the heavy test.
-- `LiveWindow(*, title="Vultus", exclude_from_capture=False, clock=time.perf_counter)` (`window.py`):
+- `LiveWindow(*, title="Vultus", exclude_from_capture=False, paced=False, clock=time.perf_counter)` (`window.py`):
   - first `show()`: `namedWindow(WINDOW_NORMAL | WINDOW_KEEPRATIO)`, `resizeWindow(fit_within(w, h, 1280, 720))`,
     `imshow`, `waitKey(1)`; then, if `exclude_from_capture`, `exclude_from_capture(title)`; a reason → one
     `logging.warning` (EXC-01/02/03).
-  - every `show()`: annotate → `draw_fps(meter.tick(clock()))` → `imshow` → `waitKey(max(1, ms(display_delay)))`
-    → `STOP` if `signal_for_key` says so or `WND_PROP_VISIBLE < 1` (OUT-01/02/04).
-  - `hold() -> None` — loops `waitKey(50)` until a stop key or the window closes (CLI-02); no-op if never shown.
+  - every `show()`: annotate → if `paced`, `waitKey(ms(display_delay))` (keys still honoured) → `draw_fps(meter.tick(clock()))`
+    → `imshow` → `waitKey(1)` → `STOP` if `signal_for_key` says so or `WND_PROP_VISIBLE < 1` (OUT-01/02/04).
+    Only the CLI's video source is `paced`: pacing a live source against its first frame would make every later
+    frame wait for the first frame's extra latency (execution finding; OUT-04 "live sources never wait").
+  - `hold() -> None` — loops `waitKey(50)` until a stop key or the window closes (CLI-02); returns at once if never
+    shown or if a `show()` already returned `STOP` (the user's `q` on the single image frame is not swallowed).
   - `close()` — `destroyWindow` once; idempotent.
 
 ### runtime.application
@@ -181,9 +184,9 @@ The `1e-6` in `frames_due` absorbs float error of `i / fps` timestamps (e.g. `(2
   1. Validate (exit 2 via `typer.BadParameter`): option/source mismatch, `--path` required & existing for
      video/image, `--record` suffix (`fourcc_for`) and existing parent.
   2. `with ExitStack()`: open source (factory per kind), `LiveWindow(exclude_from_capture=source is screen)` unless
-     `--no-window`, `VideoFileSink` if `--record`; each pushed with `callback(x.close)`.
-  3. `SequentialPipelineRunner().run(source, empty_analysis, frame_sinks=…)`; if image and window and the run
-     ended by exhaustion (frames == 1 and the window did not stop) → `window.hold()`.
+     `--no-window` (`paced` only for video), `VideoFileSink` if `--record`; each entered via `contextlib.closing`.
+  3. `SequentialPipelineRunner().run(source, empty_analysis, frame_sinks=…)`; if image and window → `window.hold()`
+     (which returns at once when the user already quit).
   4. Print `frames: {n}  fps: {stats.fps:.1f}`. `VultusError` → message on stderr, exit 1. `KeyboardInterrupt` →
      resources closed by the stack, summary unavailable → `interrupted`, exit 130.
 - `doctor.py` — `doctor() -> None` prints `report(PROBES)`; `report(probes: Sequence[tuple[str, Callable[[], str]]]) -> list[str]`

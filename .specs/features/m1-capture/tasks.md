@@ -11,7 +11,7 @@ flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimin
 ---
 
 **Design**: `.specs/features/m1-capture/design.md`
-**Status**: Draft (checkpoint 1)
+**Status**: Done (T1–T8 committed b192e68..4efdc9d; Verifier pending)
 
 ---
 
