@@ -175,7 +175,9 @@ model (heavy); heavy "no detection on golden frames" + PERF-01 benchmark (prints
 
 - [ ] fast: synthetic graph scripted with boxes in input space → `detect` on a 1280×720 frame returns them rescaled/clipped/filtered exactly (L-001: drives the real call site); same instance on a different frame size still correct; frame image unchanged (AD-012); canvas/input buffers are the same objects across same-size calls (DET-05)
 - [ ] fast: missing model → `MissingModelError`; dynamic/non-square input → `CorruptModelError`
-- [ ] heavy: golden frames → `()`; PERF-01 median printed and ≤ 33 ms; measured value recorded in this file
+- [x] heavy: golden frames → `()`; PERF-01 median printed and ≤ 33 ms; measured value recorded in this file —
+  **PERF-01 measured 2026-12-05: 13.03 ms** median of 50 warm `detect` calls (letterbox + CUDA inference + decoding),
+  1280×720 noise frame, RTX 4050 Laptop, `person-yolox-tiny`
 - [ ] Gate: Heavy passes
 
 **Tests**: integration + contract + heavy · **Gate**: heavy
