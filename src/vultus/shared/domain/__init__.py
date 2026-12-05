@@ -5,6 +5,7 @@ from .errors import InvalidBoundingBoxError, InvalidFrameError, InvalidValueErro
 from .expression import Expression, ExpressionReading
 from .frame import Frame
 from .geometry import BoundingBox
+from .model_asset import ModelAsset
 from .scene import FaceObservation, PersonObservation, SceneAnalysis
 
 __all__ = [
@@ -16,6 +17,7 @@ __all__ = [
     "InvalidBoundingBoxError",
     "InvalidFrameError",
     "InvalidValueError",
+    "ModelAsset",
     "PersonObservation",
     "SceneAnalysis",
     "VultusError",
