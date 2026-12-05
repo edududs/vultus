@@ -1,6 +1,9 @@
 [run]
-# hardware adapters (camera, screen, GPU) cannot run on the fast gate (NFR-05)
-omit = */adapters/hardware/*
+# hardware adapters (camera, screen, GPU) cannot run on the fast gate (NFR-05);
+# torch training code is exercised only by `poe heavy` (torch tests are heavy, AD-009)
+omit =
+    */adapters/hardware/*
+    */adapters/torch/*
 
 [report]
 exclude_also =
