@@ -11,7 +11,7 @@ flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimin
 ---
 
 **Design**: `.specs/features/m1-capture/design.md`
-**Status**: Done (T1–T8 committed b192e68..4efdc9d; Verifier pending)
+**Status**: In progress (T1–T8 done b192e68..4efdc9d; verification fixes through 93716af; T9–T11 added)
 
 ---
 
@@ -225,12 +225,59 @@ register in `cli/app.py`; `del version` carry-over; logging setup in `main()`.
 
 ---
 
+### T9: Default to the primary monitor
+
+**What**: `capture.domain.default_monitor(primary_flags) -> int` (pure); `ScreenSource(monitor: int | None = None)` uses it;
+`vlts run --source screen` without `--monitor` passes `None`; help text.
+**Where**: `src/vultus/capture/domain/`, `src/vultus/capture/adapters/hardware/screen.py`, `src/vultus/cli/run.py`, tests
+**Depends on**: T2, T7 · **Requirement**: CAP-07
+
+**Done when**:
+- [ ] Hypothesis: `default_monitor` = 1-based position of the first `True`, 1 when none (incl. empty → `InvalidValueError`? no: empty means no physical monitor → `SourceUnavailableError` in the adapter)
+- [ ] heavy: `ScreenSource()` frames have the primary monitor's size; on this machine it is monitor 2
+- [ ] fast: `vlts run --source screen` (stand-in source) is built with `None`
+- [ ] `uv run poe check` exits 0
+
+**Tests**: unit + heavy · **Gate**: full · **Commit**: `feat(capture): default the screen source to the primary monitor`
+
+---
+
+### T10: Doctor flags the primary monitor
+
+**What**: `MonitorInfo.primary`; `monitors_status` appends ` primary`.
+**Where**: `src/vultus/capture/adapters/hardware/probe.py`, `src/vultus/cli/doctor.py`, `tests/test_cli_doctor.py`
+**Depends on**: T8 · **Requirement**: DOC-03
+
+**Done when**:
+- [ ] fast: exact line for two monitors with the second primary; heavy: exactly one monitor of this machine reads `primary`
+- [ ] `uv run poe check` exits 0
+
+**Tests**: unit + heavy · **Gate**: full · **Commit**: `feat(cli): flag the primary monitor in vlts doctor`
+
+---
+
+### T11: Exclusion on every monitor
+
+**What**: heavy tests only: for each physical monitor, the excluded window placed on it (and dragged onto it from the
+other monitor) is absent from that monitor's `ScreenSource` frames; a non-excluded control window is present.
+**Where**: `tests/output/test_multi_monitor.py`
+**Depends on**: T5, T9 · **Requirement**: EXC-04
+
+**Done when**:
+- [ ] heavy tests pass for monitors 1 and 2 of this machine; the control proves the window really is in the grabbed area
+- [ ] `uv run poe check` exits 0
+
+**Tests**: heavy · **Gate**: full · **Commit**: `test(output): prove capture exclusion on every monitor`
+
+---
+
 ## Phase Execution Map
 
 ```
 Phase 1:  T1 ──→ T2
 Phase 2:  T3 ──→ T4 ──→ T5
 Phase 3:  T6 ──→ T7 ──→ T8
+Phase 4:  T9 ──→ T10 ──→ T11   (multi-monitor, added after verification at the project master's request)
 ```
 
 8 tasks → one batch → executed inline by the milestone master; a fresh Verifier sub-agent runs after T8.
@@ -300,4 +347,8 @@ Phase 3:  T6 ──→ T7 ──→ T8
 | TST-02 | T4, T5 |
 | TST-03 | T1 |
 
-28/28 mapped.
+| CAP-07 | T9 |
+| DOC-03 | T10 |
+| EXC-04 | T11 |
+
+31/31 mapped.

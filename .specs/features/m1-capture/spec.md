@@ -52,7 +52,8 @@ screen is the source, the Vultus window must not capture itself (mirror tunnel).
 | What the recording shows | The analysis annotations; the FPS overlay is drawn only in the window | FPS is a live-monitoring aid; recordings are output | n |
 | Option/source mismatch | `--path` only with video/image (required there); `--camera` only with webcam; `--monitor` only with screen; any mismatch is a usage error (exit 2) | One interpretation per command line | n |
 | `--no-window` | Added: run without opening a window (record and/or just measure FPS) | Lets the CLI end-to-end test run in the fast gate (no display) and enables headless recording. **Deviation from the brief's CLI list — flagged at checkpoint 1** | n |
-| Monitor numbering | `--monitor N` uses mss numbering: `1..n` are physical monitors (default 1); `0` (all monitors combined) is accepted too | Matches what `vlts doctor` lists | n |
+| Monitor numbering | `--monitor N` uses mss numbering: `1..n` are physical monitors; `0` (all monitors combined) is accepted too. Default: the **primary** monitor (amended: mss's `1` is not always the primary — on the owner's machine `1` is the left, non-primary screen) | Matches what `vlts doctor` lists | y (project master) |
+| DPI scaling | Not tested: both of the owner's screens run at 100 %. By design the screen source creates `mss` (which makes the process DPI-aware) before the window exists, and the exclusion is per window handle, so the window's position and monitor do not matter | Hardware at hand | y (project master) |
 | Camera probing in doctor | Indices `0, 1, …` opened in turn until the first failure, at most 5 | Indices are contiguous in practice; bounds probe time | n |
 | `doctor` exit code | Always 0: it is a report, not a gate | No hard requirement in FR-11 is "pass/fail" | n |
 | Ctrl+C during `run` | Resources closed, run summary printed, exit 130 | Conventional SIGINT exit; no leaked camera handle | n |
@@ -76,7 +77,8 @@ or my screen in a window with FPS, so that I can see what Vultus sees.
 3. **CAP-03** WHEN `--source video --path P` is read THEN the source SHALL return every decodable frame of P in order, with `timestamp = index / fps` (30 when the nominal FPS is missing/invalid), then `None` forever.
 4. **CAP-04** WHEN `--source image --path P` is read THEN the first `read()` SHALL return the image as frame 0 at timestamp 0.0 and every later `read()` SHALL return `None`; grayscale and alpha images SHALL be converted to BGR.
 5. **CAP-05** WHEN `--source webcam [--camera N]` (default 0) is opened THEN it SHALL use the MSMF backend, request 1280×720, and each `read()` SHALL return the camera's most recent frame with timestamp = seconds since open (monotonic).
-6. **CAP-06** WHEN `--source screen [--monitor N]` (default 1) is read THEN each frame SHALL be a BGR grab of the whole monitor N, timestamp = seconds since open (monotonic).
+6. **CAP-06** WHEN `--source screen [--monitor N]` (default: the primary monitor, CAP-07) is read THEN each frame SHALL be a BGR grab of the whole monitor N, timestamp = seconds since open (monotonic).
+7. **CAP-07** *(added after verification, multi-monitor)* WHEN `--source screen` is given without `--monitor` THEN the source SHALL capture the primary monitor: the physical monitor flagged primary, or monitor 1 when none is flagged. `--monitor 0` captures all monitors combined, and the window's first size fits that wide frame into 1280×720 (e.g. 3840×1080 → 1280×360).
 7. **OUT-01** WHEN the live window shows a frame THEN it SHALL display the frame with every annotation of its `SceneAnalysis` and an FPS overlay.
 8. **OUT-02** WHEN the user presses `q`, `Q` or `Esc`, or closes the window THEN `show()` SHALL return `STOP`; otherwise `CONTINUE`.
 9. **OUT-03** WHEN a frame's `SceneAnalysis` has people THEN the renderer SHALL draw, per person: the person box and label `#<track_id>`; if a face is present, the face box; if an expression reading is present, `<expression> <round(confidence × 100)>%` (e.g. `happy 87%`). Each track id SHALL map to a stable colour.
@@ -100,6 +102,7 @@ or my screen in a window with FPS, so that I can see what Vultus sees.
 1. **EXC-01** WHEN `vlts run --source screen` opens the window on Windows (10 2004+) THEN the window SHALL have display affinity `WDA_EXCLUDEFROMCAPTURE` (0x11), looked up by its unique title.
 2. **EXC-02** WHEN the platform is not Windows, the HWND is not found, or `SetWindowDisplayAffinity` fails THEN the window SHALL log one warning naming the reason and keep running.
 3. **EXC-03** WHEN the source is not the screen THEN no display affinity SHALL be set.
+4. **EXC-04** *(added after verification, multi-monitor)* WHEN the excluded window sits on the captured physical monitor — placed there, or dragged there from another monitor after it opened — THEN the screen frames of that monitor SHALL not show it, while a non-excluded window at the same place SHALL show (control). Holds for every physical monitor.
 
 **Independent Test**: on Windows, `vlts run --source screen` and drag the Vultus window over the captured monitor — the frames show the desktop behind it, never nested copies. Heavy test: affinity reads back `0x11` and an `mss` grab of the window region differs from the window's content.
 
@@ -129,6 +132,7 @@ or my screen in a window with FPS, so that I can see what Vultus sees.
 
 1. **DOC-01** WHEN `vlts doctor` runs THEN it SHALL print one line per item: Python version, `vultus`, `numpy`, `opencv-python` and `mss` versions, OpenCV GUI backend, openable cameras (index and frame size, or `none`), monitors (number, size, position), screen-capture exclusion (`available` / `unavailable: <reason>`), ONNX Runtime (version and available providers, or `not installed`), and exit 0.
 2. **DOC-02** WHEN a probe raises THEN its line SHALL read `error: <message>` and the other lines SHALL still print.
+3. **DOC-03** *(added after verification, multi-monitor)* WHEN doctor lists the monitors THEN each SHALL read `<number>: <W>x<H> at (<left>, <top>)`, with ` primary` appended to the primary one, e.g. `1: 1920x1080 at (-1920, 0), 2: 1920x1080 at (0, 0) primary`.
 
 **Independent Test**: `vlts doctor` on this machine lists 1 camera, 2 monitors, exclusion available, ONNX Runtime not installed.
 
@@ -178,16 +182,16 @@ or my screen in a window with FPS, so that I can see what Vultus sees.
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| CAP-01..06 | P1 Watch | Design | Pending |
+| CAP-01..07 | P1 Watch | Design | Pending |
 | OUT-01..05 | P1 Watch | Design | Pending |
 | RUN-01..02 | P1 Watch | Design | Pending |
 | CLI-01..02 | P1 Watch | Design | Pending |
-| EXC-01..03 | P1 Screen exclusion | Design | Pending |
+| EXC-01..04 | P1 Screen exclusion | Design | Pending |
 | REC-01..05 | P1 Record | Design | Pending |
-| DOC-01..02 | P1 Doctor | Design | Pending |
+| DOC-01..03 | P1 Doctor | Design | Pending |
 | TST-01..03 | P1 Contracts | Design | Pending |
 
-**Coverage:** 28 total, mapped in `tasks.md`.
+**Coverage:** 31 total (28 + CAP-07, EXC-04, DOC-03 added after verification), mapped in `tasks.md`.
 
 ---
 
