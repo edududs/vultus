@@ -8,13 +8,10 @@ is redistributed: every user downloads from the original sources.
 import csv
 import json
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
-from contextlib import AbstractContextManager
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol, cast
-from urllib.error import URLError
-from urllib.request import urlopen
+from typing import cast
 
 import cv2
 import numpy as np
@@ -28,16 +25,16 @@ from vultus.learning.domain import (
     LabelledArrays,
     majority_label,
 )
-from vultus.shared.domain import Expression
+from vultus.shared.adapters.download import Opener, download_verified, https_opener
+from vultus.shared.adapters.files import sha256_of
+from vultus.shared.domain import Expression, ModelDownloadError
 
-from .files import sha256_of
 from .npz_dataset import save_split
 
 _HF = (
     "https://huggingface.co/datasets/AutumnQiu/fer2013/resolve/9c0267afc93fa4d4bfc05d7ff1108a04f72e8392/data"
 )
 _FERPLUS = "https://raw.githubusercontent.com/microsoft/FERPlus/ae2128abf776409c93e50cf7c9d87180673314e6"
-_CHUNK = 1 << 20
 MIN_AGREEMENT = 0.5
 """Original FER2013 labels agree with FER+ majorities on ~0.65 of aligned rows and ~0.18 of shuffled ones."""
 
@@ -76,42 +73,17 @@ SPLITS = (("train", "Training"), ("valid", "PublicTest"), ("test", "PrivateTest"
 _VOTES = "ferplus/fer2013new.csv"
 
 
-class Readable(Protocol):
-    def read(self, size: int, /) -> bytes: ...
-
-
-type Opener = Callable[[str], AbstractContextManager[Readable]]
-
-
-def _https(url: str) -> AbstractContextManager[Readable]:
-    if not url.startswith("https://"):
-        msg = f"refusing a non-https source: {url}"
-        raise DatasetError(msg)
-    return urlopen(url, timeout=60)  # noqa: S310 - scheme checked just above
-
-
-def fetch(raw_root: Path, files: Sequence[PinnedFile] = PINNED, opener: Opener = _https) -> None:
+def fetch(raw_root: Path, files: Sequence[PinnedFile] = PINNED, opener: Opener = https_opener) -> None:
     """Download each pinned file unless it is already there with the right SHA-256 (DAT-01, DAT-02)."""
     for pinned in files:
         target = raw_root / pinned.relative
         if target.is_file() and sha256_of(target) == pinned.sha256:
             continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        partial = target.with_name(f"{target.name}.part")
         try:
-            with opener(pinned.url) as response, partial.open("wb") as out:
-                while chunk := response.read(_CHUNK):
-                    out.write(chunk)
-        except (OSError, URLError) as error:
-            partial.unlink(missing_ok=True)
-            msg = f"cannot download {pinned.url}: {error}"
+            download_verified(pinned.url, pinned.sha256, target, opener=opener)
+        except ModelDownloadError as error:
+            msg = f"{pinned.relative}: {error}"
             raise DatasetError(msg) from error
-        digest = sha256_of(partial)
-        if digest != pinned.sha256:
-            partial.unlink()
-            msg = f"{pinned.relative} from {pinned.url} has SHA-256 {digest}, expected {pinned.sha256}"
-            raise DatasetError(msg)
-        partial.replace(target)
 
 
 @dataclass(frozen=True, slots=True)

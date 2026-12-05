@@ -12,3 +12,7 @@ class InvalidBoundingBoxError(InvalidValueError):
 
 class InvalidFrameError(InvalidValueError):
     """An index, timestamp or image that does not describe a frame."""
+
+
+class ModelDownloadError(VultusError):
+    """A pinned file could not be downloaded, or what arrived is not the pinned file."""
