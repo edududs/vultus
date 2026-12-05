@@ -2,8 +2,7 @@ import json
 from pathlib import Path
 
 from vultus.learning.domain import ExpressionModelCard
-
-from .files import sha256_of
+from vultus.shared.adapters.files import sha256_of
 
 DEFAULT_ROOT = Path("models/expression")
 

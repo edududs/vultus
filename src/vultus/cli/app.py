@@ -8,6 +8,7 @@ from vultus.cli.doctor import doctor
 from vultus.cli.run import run
 
 from .learning import register as register_learning
+from .models import register as register_models
 
 app = typer.Typer(name="vlts", help="Vultus: people, tracks and facial expressions in a scene.")
 
@@ -34,6 +35,7 @@ app.command()(doctor)
 
 
 register_learning(app)
+register_models(app)
 
 
 def main() -> None:

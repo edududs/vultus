@@ -78,16 +78,22 @@ def vendor_violations(source: str, module: str) -> list[str]:
     ]
 
 
+SHARED_ADAPTERS = f"{ROOT}.{SHARED}.adapters"
+"""Shared infrastructure (verified downloads, hashing, the ONNX Runtime session): every adapter may use it
+(AD-003 amendment, M2). The core layers still may not: `core_violations` refuses any adapter."""
+
+
 def adapter_violations(source: str, module: str) -> list[str]:
-    """ARC-03: only the composition root reaches into another context's adapters."""
+    """ARC-03: only the composition root reaches into another context's adapters; the shared kernel's
+    adapters are open to every adapter."""
     parts = module.split(".")
     if parts[1] == CLI:
         return []
-    own = f"{ROOT}.{parts[1]}.adapters"
+    allowed = {f"{ROOT}.{parts[1]}.adapters", SHARED_ADAPTERS}
     return [
         name
         for name in imported(source, module)
-        if name.startswith(f"{ROOT}.") and "adapters" in name.split(".")[2:3] and not within(name, {own})
+        if name.startswith(f"{ROOT}.") and "adapters" in name.split(".")[2:3] and not within(name, allowed)
     ]
 
 
@@ -260,6 +266,17 @@ def test_adapter_guard_detects_cross_context_adapter_imports() -> None:
     assert not adapter_violations(f"from {ROOT}.face.adapters import yunet", f"{ROOT}.cli.app")
     assert not adapter_violations("from .yunet import YuNet", f"{ROOT}.face.adapters.detector")
     assert not adapter_violations(f"from {ROOT}.face.adapters.yunet import YuNet", f"{ROOT}.face.adapters.x")
+
+
+def test_every_adapter_may_use_the_shared_adapters_but_no_core_layer_may() -> None:
+    shared = f"from {ROOT}.shared.adapters.download import download_verified"
+    assert not adapter_violations(shared, f"{ROOT}.tracking.adapters.yolox")
+    assert not adapter_violations(shared, f"{ROOT}.learning.adapters.ferplus")
+    # only the shared kernel's adapters are open: another context's stay closed
+    assert adapter_violations(f"from {ROOT}.face.adapters.yunet import YuNet", f"{ROOT}.tracking.adapters.y")
+    assert adapter_violations(f"from {ROOT}.sharedx.adapters import y", f"{ROOT}.tracking.adapters.y")
+    assert core_violations(shared, f"{ROOT}.tracking.domain.x", "tracking", "domain")
+    assert core_violations(shared, f"{ROOT}.runtime.application.run", ORCHESTRATOR, "application")
 
 
 def test_any_guard_detects_every_spelling_of_typing_any() -> None:

@@ -1,1 +1,1 @@
-"""Shared application layer: empty until a use case needs it."""
+"""Shared application layer: model pulling, used by `vlts models` (FR-10)."""
