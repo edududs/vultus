@@ -4,6 +4,7 @@ from typing import Annotated
 import typer
 
 from vultus import __version__
+from vultus.cli.doctor import doctor
 from vultus.cli.run import run
 
 app = typer.Typer(name="vlts", help="Vultus: people, tracks and facial expressions in a scene.")
@@ -27,6 +28,7 @@ def root(
 
 
 app.command()(run)
+app.command()(doctor)
 
 
 def main() -> None:
