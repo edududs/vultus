@@ -148,7 +148,9 @@ or my screen in a window with FPS, so that I can see what Vultus sees.
 
 - WHEN `--path` does not exist or cannot be decoded THEN `vlts run` SHALL exit 2 (missing file, usage error) or 1 (`SourceUnavailableError`: exists but not decodable) with a message naming the path.
 - WHEN the camera index cannot be opened THEN `vlts run` SHALL exit 1 with `camera N could not be opened`.
-- WHEN `--monitor N` is outside `0..n` THEN `vlts run` SHALL exit 1 naming the available monitors.
+- WHEN `--monitor N` is greater than `n` THEN `vlts run` SHALL exit 1 naming the available monitors; a negative
+  `--monitor` or `--camera` is a usage error (exit 2). *(Amended after verification: Typer rejects negatives before
+  any device opens.)*
 - WHEN a live camera stops delivering frames (unplugged) THEN the webcam source SHALL log a warning and return `None` (run ends normally).
 - WHEN the video has zero decodable frames THEN the run SHALL process 0 frames, print `frames: 0  fps: 0.0` and exit 0.
 - WHEN an exception escapes the run THEN every opened resource SHALL still be closed (composition root owns lifetimes).
