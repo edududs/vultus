@@ -3,9 +3,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from vultus.shared.domain import Expression, InvalidValueError
-
-from .arrays import finite_float32
+from vultus.shared.domain import Expression, InvalidValueError, finite_float32
 
 _CLASSES = tuple(Expression)
 _SUM_TOLERANCE = 1e-3

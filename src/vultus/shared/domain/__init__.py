@@ -1,6 +1,6 @@
 """Shared kernel domain: value objects and errors every context may use."""
 
-from .checks import as_array, is_finite_non_negative, is_unit_interval
+from .checks import as_array, finite_float32, is_finite_non_negative, is_unit_interval, point_count
 from .errors import InvalidBoundingBoxError, InvalidFrameError, InvalidValueError, VultusError
 from .expression import Expression, ExpressionReading
 from .frame import Frame
@@ -22,6 +22,8 @@ __all__ = [
     "SceneAnalysis",
     "VultusError",
     "as_array",
+    "finite_float32",
     "is_finite_non_negative",
     "is_unit_interval",
+    "point_count",
 ]
