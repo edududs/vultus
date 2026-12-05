@@ -244,3 +244,19 @@ def test_the_fps_overlay_shows_the_measured_rate() -> None:
         screen.close()
 
     assert np.abs(after.astype(int) - before.astype(int)).sum(axis=-1).astype(bool).sum() > 20
+
+
+def test_a_frame_of_all_monitors_opens_a_window_scaled_down_to_fit() -> None:
+    title = "Vultus all monitors"
+    window = LiveWindow(title=title)
+    wide = Frame(0, 0.0, np.zeros((1080, 3840, 3), dtype=np.uint8))  # --monitor 0 on two 1920x1080 screens
+    try:
+        window.show(wide, nobody_in(wide))
+        for _ in range(10):
+            cv2.waitKey(10)
+        _, _, width, height = cv2.getWindowImageRect(title)
+    finally:
+        window.close()
+
+    assert abs(width - 1280) <= 2
+    assert abs(height - 360) <= 2

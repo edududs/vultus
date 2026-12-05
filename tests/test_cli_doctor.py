@@ -90,7 +90,10 @@ def test_vlts_doctor_reports_this_machine_and_exits_0() -> None:
     assert lines["cameras"].startswith("0 (")
     assert "1: " in lines["monitors"]
     assert "2: " in lines["monitors"]
-    assert lines["monitors"].count(" primary") == 1  # DOC-03: this machine has exactly one primary monitor
+    assert lines["monitors"].count(" primary") == 1  # DOC-03: exactly one primary monitor...
+    assert (
+        " at (0, 0) primary" in lines["monitors"]
+    )  # ...the one at the origin, as Windows defines the primary
     assert lines["capture exclusion"] == "available"
     assert not any(value.startswith("error:") for value in lines.values())
 
