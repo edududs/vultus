@@ -73,9 +73,9 @@ src/vultus/
 └── cli/run.py                                         (last task, after M2)
 typings/mediapipe/**.pyi                               minimal stubs
 tests/
-├── face/{test_association.py, test_geometry.py, test_yunet.py, test_landmarks.py,
-│         test_face_detector_contract.py, test_face_landmarker_contract.py, test_real_models.py (heavy)}
-├── shared/{test_scene.py (+), test_checks.py}
+├── face/{test_association.py, test_yunet.py (+ detection_size), test_landmarks.py (+ crop geometry),
+│         test_face_detector_contract.py, test_face_landmarker_contract.py, real_models.py (heavy helpers)}
+├── shared/test_scene.py (+)
 ├── runtime/test_face_stage.py
 ├── output/test_annotate.py (+)
 └── test_cli_run.py (+, last task)
@@ -239,3 +239,14 @@ whose 478 landmarks have their mean inside the face box. New fakes (`ScriptedYuN
 | Landmarks in the scene | Optional ndarray on `FaceObservation`, `compare=False` | FR-06 display; no `face` import in `shared` |
 | Landmark drawing | Vectorised pixel set | 478 points × 3 faces per frame; no per-point draw calls |
 | Model paths | Adapters take a path; lookup via M2's `model_files` | One owner (project master ruling) |
+
+---
+
+## Execution notes (T1–T7)
+
+| Item | Note |
+| ---- | ---- |
+| M2 early cut merged (`b5adc9a`) | Heavy tests resolve files with M2's `require_model` (`tests/face/real_models.py`); `YUNET` and `FACE_LANDMARKER` appended to `cli/models.py` `CATALOGUE` (`cf510a5`, pulled forward from T8); M2's `models list` test now asserts each asset's own licence (YuNet is MIT) |
+| Measured latency (720p, warm medians, real adapters) | YuNet **5.2–5.4 ms/frame**; landmarks **10.1–11.0 ms/face** (1–3 faces) |
+| `ScriptedFitter`, `ScriptedYuNetNet`; `FixedFaceLandmarker.faces` | New fakes / one additive recording field in `tests/fakes.py` |
+| Heavy suite | One `poe heavy` run hit the 60 s timeout once in a pre-existing hardware test; the rerun passed (62/62) |

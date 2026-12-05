@@ -11,7 +11,9 @@ flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimin
 ---
 
 **Design**: `.specs/features/m4-face/design.md`
-**Status**: Approved (checkpoint 1, 2026-12-05) — 8 tasks, one batch → executed inline by the milestone master; T8 waits for M2 on
+**Status**: In progress — T1–T7 committed (9902024, 6d54dc2, cba04b7, 71e0ef8, 41d4a1c, a5db365, bbea6af; plus
+cf510a5 catalogue entries pulled forward from T8 at the project master's request); T8 waits for M2's `vlts run`
+wiring on `main`. Originally: 8 tasks, one batch → executed inline by the milestone master; T8 waits for M2 on
 `main`; Verifier = fresh sub-agent.
 
 ---
