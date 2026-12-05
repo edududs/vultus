@@ -9,9 +9,15 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/m0-foundation/design.md`
-**Status**: Approved (project master, 2026-12-05)
+**Status**: Done — Verifier PASS (`validation.md`)
 
 7 tasks → one batch → executed inline by the M0 master; fresh Verifier sub-agent after T7.
+
+**Results**: T1 `6cd8583` · T2 `92cf2d3` · T3 `a6312d8` · T4 `b7c8977` · T5 `0fd0d87` · T6 `7328469` · T7 `a69e9a6`.
+Follow-ups: `0ef2e4e` asserts PRT-01 at runtime (every port a documented Protocol; also loads the learning/runtime
+ports modules, which were imported only under `TYPE_CHECKING`); after the Verifier, a direct test for boxes reversed
+on both axes (Verifier O2). Deviation from the plan: `.gitattributes` (`eol=lf`) added in T1 so the hook script
+keeps LF on Windows checkouts; shared `application/`/`adapters/` packages created in T4 instead of T5.
 Planning artefacts (`.specs/**`) are committed first as `docs(specs): …` (not a task).
 
 ---
@@ -83,12 +89,12 @@ T6 → T7
 
 **Done when**:
 
-- [ ] `uv sync` installs numpy, typer + dev group on Python 3.13; `authors` = `edududs`, no email
-- [ ] `uv run poe check` runs format-check → ruff → pyright → pytest and exits 0
-- [ ] `uv run vlts --version` prints `vultus 0.1.0`, exit 0; `test_cli.py` asserts it
-- [ ] `uv run poe hooks` sets `core.hooksPath=.githooks`; hook runs `uv run poe lint`; committed `100755`
-- [ ] `uv run poe coverage` runs with `--cov-fail-under=87`; `.coveragerc` omits `*/adapters/hardware/*`
-- [ ] Test count: 1+ pass
+- [x] `uv sync` installs numpy, typer + dev group on Python 3.13; `authors` = `edududs`, no email
+- [x] `uv run poe check` runs format-check → ruff → pyright → pytest and exits 0
+- [x] `uv run vlts --version` prints `vultus 0.1.0`, exit 0; `test_cli.py` asserts it
+- [x] `uv run poe hooks` sets `core.hooksPath=.githooks`; hook runs `uv run poe lint`; committed `100755`
+- [x] `uv run poe coverage` runs with `--cov-fail-under=87`; `.coveragerc` omits `*/adapters/hardware/*`
+- [x] Test count: 1+ pass
 
 **Tests**: unit · **Gate**: full
 **Commit**: `chore: bootstrap tooling, license and vlts --version`
@@ -107,9 +113,9 @@ T6 → T7
 
 **Done when**:
 
-- [ ] Properties (Hypothesis, `|v| ≤ 1e6`): invalid ordering / non-finite → `InvalidBoundingBoxError` (is a `VultusError`); `iou` symmetric, in `[0,1]`, `a.iou(a) == 1.0`, disjoint and edge-touching → `0.0`; `area == (x2-x1)*(y2-y1) > 0`; `center` formula; `clip` result inside `[0,w]×[0,h]` or `None`, fully outside → `None`
-- [ ] Example tests: underflowing area rejected; `clip` with non-positive / non-finite size raises
-- [ ] `uv run poe check` exits 0
+- [x] Properties (Hypothesis, `|v| ≤ 1e6`): invalid ordering / non-finite → `InvalidBoundingBoxError` (is a `VultusError`); `iou` symmetric, in `[0,1]`, `a.iou(a) == 1.0`, disjoint and edge-touching → `0.0`; `area == (x2-x1)*(y2-y1) > 0`; `center` formula; `clip` result inside `[0,w]×[0,h]` or `None`, fully outside → `None`
+- [x] Example tests: underflowing area rejected; `clip` with non-positive / non-finite size raises
+- [x] `uv run poe check` exits 0
 
 **Tests**: unit · **Gate**: full
 **Commit**: `feat(shared): add BoundingBox and domain error hierarchy`
@@ -128,10 +134,10 @@ T6 → T7
 
 **Done when**:
 
-- [ ] `Frame`: Hypothesis valid frames accepted with `width/height == W/H`; each rejection branch (negative index, negative/NaN/inf timestamp, wrong dtype, wrong ndim, channels ≠ 3, H or W = 0, non-ndarray) → `InvalidFrameError`; non-contiguous view accepted and not copied (`frame.image is view`)
-- [ ] `Expression` has exactly the 7 members, in order, lower-case values
-- [ ] `ExpressionReading` confidence out of `[0,1]`/non-finite rejected; `PersonObservation.track_id < 1` rejected; `SceneAnalysis` negative index / bad timestamp / duplicate `track_id` rejected
-- [ ] `uv run poe check` exits 0
+- [x] `Frame`: Hypothesis valid frames accepted with `width/height == W/H`; each rejection branch (negative index, negative/NaN/inf timestamp, wrong dtype, wrong ndim, channels ≠ 3, H or W = 0, non-ndarray) → `InvalidFrameError`; non-contiguous view accepted and not copied (`frame.image is view`)
+- [x] `Expression` has exactly the 7 members, in order, lower-case values
+- [x] `ExpressionReading` confidence out of `[0,1]`/non-finite rejected; `PersonObservation.track_id < 1` rejected; `SceneAnalysis` negative index / bad timestamp / duplicate `track_id` rejected
+- [x] `uv run poe check` exits 0
 
 **Tests**: unit · **Gate**: full
 **Commit**: `feat(shared): add Frame, Expression and scene analysis types`
@@ -150,10 +156,10 @@ T6 → T7
 
 **Done when**:
 
-- [ ] Every invariant in design § Context domain types has an accept and a reject test
-- [ ] `ExpressionPrediction.top` = argmax with earliest-wins ties; `.confidence == float(max)`; sum tolerance `1e-3` boundary tested
-- [ ] `RunStats.fps` = `frames / duration_s`, `0.0` at zero duration
-- [ ] `uv run poe check` exits 0
+- [x] Every invariant in design § Context domain types has an accept and a reject test
+- [x] `ExpressionPrediction.top` = argmax with earliest-wins ties; `.confidence == float(max)`; sum tolerance `1e-3` boundary tested
+- [x] `RunStats.fps` = `frames / duration_s`, `0.0` at zero duration
+- [x] `uv run poe check` exits 0
 
 **Tests**: unit · **Gate**: full
 **Commit**: `feat(domain): add tracking, face, learning, output and runtime domain types`
@@ -172,10 +178,10 @@ T6 → T7
 
 **Done when**:
 
-- [ ] Every port in design § Ports exists as `typing.Protocol`, every method documented with its contract
-- [ ] Each fake is assigned to a Protocol-annotated variable; pyright strict passes
-- [ ] Smoke: N frames flow source → analyze → runner → sinks; sinks see N analyses in order; `stop_after=k` ends at k; `RunStats.frames` matches
-- [ ] `uv run poe check` exits 0
+- [x] Every port in design § Ports exists as `typing.Protocol`, every method documented with its contract
+- [x] Each fake is assigned to a Protocol-annotated variable; pyright strict passes
+- [x] Smoke: N frames flow source → analyze → runner → sinks; sinks see N analyses in order; `stop_after=k` ends at k; `RunStats.frames` matches
+- [x] `uv run poe check` exits 0
 
 **Tests**: unit (+ pyright as static assertion) · **Gate**: full
 **Commit**: `feat(ports): declare all MVP ports with typed fakes`
@@ -194,10 +200,10 @@ T6 → T7
 
 **Done when**:
 
-- [ ] Every rule in design § Architecture guard is enforced and passes on the current tree
-- [ ] Self-tests: vendor import in domain/application/non-adapter module, other context's application/adapters from domain, cross-context adapters import, `from typing import Any`, `typing.Any` attribute — all reported; runtime exception, own-layer, shared, numpy and a door-listed import accepted
-- [ ] Failure messages name file and import
-- [ ] `uv run poe check` exits 0
+- [x] Every rule in design § Architecture guard is enforced and passes on the current tree
+- [x] Self-tests: vendor import in domain/application/non-adapter module, other context's application/adapters from domain, cross-context adapters import, `from typing import Any`, `typing.Any` attribute — all reported; runtime exception, own-layer, shared, numpy and a door-listed import accepted
+- [x] Failure messages name file and import
+- [x] `uv run poe check` exits 0
 
 **Tests**: unit · **Gate**: full
 **Commit**: `test(arch): enforce layer, vendor and Any rules`
@@ -216,9 +222,9 @@ T6 → T7
 
 **Done when**:
 
-- [ ] AGENTS.md covers every item of REP-03; CLAUDE.md is exactly `@AGENTS.md`
-- [ ] README covers every item of REP-04; no "emotion/feeling/sentiment" except in the principle statement
-- [ ] `uv run poe check && uv run poe coverage` exit 0 (coverage ≥ 87 %)
+- [x] AGENTS.md covers every item of REP-03; CLAUDE.md is exactly `@AGENTS.md`
+- [x] README covers every item of REP-04; no "emotion/feeling/sentiment" except in the principle statement
+- [x] `uv run poe check && uv run poe coverage` exit 0 (coverage ≥ 87 %)
 
 **Tests**: none · **Gate**: build
 **Commit**: `docs: add AGENTS.md, CLAUDE.md and README`

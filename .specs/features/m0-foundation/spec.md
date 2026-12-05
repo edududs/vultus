@@ -138,15 +138,15 @@ external-dependency failure → GitHub push only.
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| FND-01..06 | P1: Quality gate | Design | Pending |
-| KER-01..08 | P1: Shared kernel | Design | Pending |
-| PRT-01..03 | P1: Ports | Design | Pending |
-| ARC-01..05 | P1: Architecture guard | Design | Pending |
-| REP-01..06 | P1: Repository | Design | Pending |
+| FND-01..06 | P1: Quality gate | T1 | Verified |
+| KER-01..08 | P1: Shared kernel | T2, T3 | Verified |
+| PRT-01..03 | P1: Ports | T4, T5 | Verified |
+| ARC-01..05 | P1: Architecture guard | T6 | Verified |
+| REP-01..06 | P1: Repository | T1, T7 (REP-06: project master) | Verified (REP-06 pending push) |
 
 (IDs map 1:1 to the numbered acceptance criteria of each story.)
 
-**Coverage:** 28 total, 0 mapped to tasks.
+**Coverage:** 28 total, 27 mapped to tasks and verified (`validation.md`); REP-06 owned by the project master.
 
 ---
 
