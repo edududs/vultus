@@ -56,18 +56,19 @@ Then: real experiments (study → calibrate → train → compare) and the Verif
 
 ### T1: Collection domain
 **What**: `learning/domain/collection.py` (`normalise_tags`, `PlanSettings`, `SamplerSettings`, `TakeMeta` ±JSON,
-`FaceSidecar` ±JSON, `StoredSquare`, `stored_geometry`) and `learning/domain/guidance.py` (`CollectPlan`,
+`FaceSidecar` ±JSON, `face_sidecar`, `stored_side_for`; JSON readers in `json_fields.py`) and `learning/domain/guidance.py` (`CollectPlan`,
 `Phase`, `thumbnail`, `SparseSampler`); exported from `learning.domain`.
 **Where**: `src/vultus/learning/domain/{collection,guidance,__init__}.py`, `tests/learning/test_collection.py`,
 `tests/learning/test_guidance.py`
 **Depends on**: None · **Requirement**: COL-02, COL-04, COL-05, TAK-01, TAK-02
 **Done when**:
-- [ ] Hypothesis: tag normalisation idempotent, bad tags refused naming them; JSON round trips equal; stored
-      square equals `pixel_square(FaceCropPolicy(2.5).crop_box(box))` for arbitrary boxes; keypoints map back
-      to frame pixels within 1e-3; `stored_side = min(side, 256)` at side 256 and 257
-- [ ] Plan: phase at every boundary (exactly `start_delay`, each cue/capture end → next phase; total → DONE)
-- [ ] Sampler: first kept; `Δt = min_interval` & change `= min_change` kept, either just below refused (L-009)
-- [ ] Quick gate passes
+- [x] Hypothesis: tag normalisation idempotent, bad tags refused naming them; JSON round trips equal;
+      keypoints map back to frame pixels within 1e-3; `stored_side = min(side, 256)` at side 256 and 257
+- [x] Plan: phase at every boundary (exactly `start_delay`, each cue/capture end → next phase; total → DONE)
+- [x] Sampler: first kept; `Δt = min_interval` & change `= min_change` kept, either just below refused (L-009)
+- [x] Quick gate passes (1026 passed)
+- Design change: the stored square's rounding is not re-implemented in `learning.domain`; the writer (T3)
+  calls `face.domain.pixel_square(FaceCropPolicy(2.5).crop_box(box))` — one rounding rule (its test moves to T3)
 **Tests**: unit · **Gate**: quick · **Commit**: `feat(learning): take, sidecar and guided-plan domain for own data`
 
 ### T2: Guided collection use case
@@ -91,7 +92,7 @@ rows/totals/abandoned/broken), registered in `cli/app.py`; README "Collect your 
 **Where**: as listed + `tests/learning/test_takes.py`, `tests/test_cli_collect.py`
 **Depends on**: T2 · **Requirement**: TAK-01..05, COL-01, COL-05..08, LST-01, LST-04, LST-05
 **Done when**:
-- [ ] Writer on a tmp root: files per TAK-01, `take.json` last + rename (TAK-02), collision ids `-2`/`-3`
+- [ ] Writer on a tmp root: stored square = `pixel_square(FaceCropPolicy(2.5).crop_box(box))`; files per TAK-01, `take.json` last + rename (TAK-02), collision ids `-2`/`-3`
       against staged and final (TAK-04), `discard` removes staging and is idempotent
 - [ ] CLI with seams (fake source/detector/display): complete take → exit 0 + id printed; user stop → exit 0
       `take discarded`; Ctrl-C → 130; zero faces → exit 1; bad tag → exit 2 before the source opens; YuNet
