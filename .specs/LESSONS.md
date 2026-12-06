@@ -8,23 +8,21 @@
 
 Corroborated across multiple features. Safe to apply as guidance.
 
-_none_
+### L-001 — When the spec gives a worked example (a size, a limit), drive the real adapter call site with an input that triggers it; testing only the pure helper leaves the wiring unpinned.
+- signal: `surviving_mutant` · recurrence: 2 feature(s) · scope: `adapters` · harmful: 0
+- features: m1-capture, m2-person-detection
+- evidence: Q14 window.py:81 (adapters) (+1 more)
+- last seen: 2026-12-06T00:25:58Z
+
+### L-002 — Extract option-to-behaviour decisions in the CLI composition root into pure, injectable functions and test them, plus one end-to-end wiring test.
+- signal: `surviving_mutant` · recurrence: 2 feature(s) · scope: `cli` · harmful: 0
+- features: m1-capture, m2-person-detection
+- evidence: M1 validation P01-P06 (cli) (+1 more)
+- last seen: 2026-12-06T00:07:58Z
 
 ## Candidates (under observation — do NOT load as guidance yet)
 
 Seen once or not yet corroborated. Tracked, not trusted.
-
-### L-001 — When the spec gives a worked example (a size, a limit), drive the real adapter call site with an input that triggers it; testing only the pure helper leaves the wiring unpinned.
-- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `adapters` · harmful: 0
-- features: m1-capture
-- evidence: Q14 window.py:81 (adapters)
-- last seen: 2026-12-05T22:20:44Z
-
-### L-002 — Extract option-to-behaviour decisions in the CLI composition root into pure, injectable functions and test them, plus one end-to-end wiring test.
-- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `cli` · harmful: 0
-- features: m1-capture
-- evidence: M1 validation P01-P06 (cli)
-- last seen: 2026-12-05T22:20:44Z
 
 ### L-003 — Assert which item carries a flag or value (identity), not only how many do.
 - signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `tests` · harmful: 0
@@ -43,6 +41,30 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - features: m1-capture
 - evidence: M1 validation timing rows (tests)
 - last seen: 2026-12-05T22:20:45Z
+
+### L-006 — When an AC lists several facts an error message must carry, assert each of them, not only the shared suffix.
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `adapters` · harmful: 0
+- features: m2-person-detection
+- evidence: DET-06 tracking/adapters/yolox.py:49 (adapters)
+- last seen: 2026-12-06T00:07:58Z
+
+### L-007 — Fast tests must not depend on files in the working directory such as pulled models; point them at a tmp directory so the kill holds on a clean clone.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `tests` · harmful: 0
+- features: m2-person-detection
+- evidence: M14 cli/run.py:107; test_cli_run.py:51 depends on ./models (tests)
+- last seen: 2026-12-06T00:07:59Z
+
+### L-008 — When the spec requires a side effect such as a logged warning, assert it at the call site with caplog; testing only the pure text builder leaves the emission unpinned.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `adapters` · harmful: 0
+- features: m2-person-detection
+- evidence: M11 shared/adapters/onnx_runtime.py:99 (GPU-03) (adapters)
+- last seen: 2026-12-06T00:07:59Z
+
+### L-009 — Test a threshold at its exact boundary value, not only just below it.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `domain` · harmful: 0
+- features: m2-person-detection
+- evidence: M07 tracking/domain/postprocess.py:34 (DET-03) (domain)
+- last seen: 2026-12-06T00:07:59Z
 
 ## Quarantined (failed when applied — ignore)
 

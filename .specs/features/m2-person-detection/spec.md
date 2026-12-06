@@ -167,11 +167,11 @@ heavy — real model returns no detection on golden frames, and boxes on a webca
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| MOD-01..10 | P1 models pull | Tasks T1–T2 | Implementing |
-| GPU-01..04 | P1 GPU | Task T3 | Implementing |
-| DET-01..06 | P1 detect | Tasks T4–T5 | Implementing |
-| TRK-01, RUN-03..05 | P1 run | Tasks T4, T6–T7 | Implementing |
-| PERF-01 | P2 perf | Task T5 (heavy) | Implementing (13.03 ms) |
+| MOD-01..10 | P1 models pull | Tasks T1–T2 | Verified |
+| GPU-01..04 | P1 GPU | Task T3 | Verified |
+| DET-01..06 | P1 detect | Tasks T4–T5 | Verified |
+| TRK-01, RUN-03..05 | P1 run | Tasks T4, T6–T7 | Verified |
+| PERF-01 | P2 perf | Task T5 (heavy) | Verified (11.76 ms) |
 
 **Coverage:** 25 total, 25 mapped to tasks, 0 unmapped.
 

@@ -11,7 +11,7 @@ flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimin
 ---
 
 **Design**: `.specs/features/m2-person-detection/design.md`
-**Status**: Done (T1–T7 committed; Verifier next)
+**Status**: Verified — PASS at iteration 3 of 3 (`validation.md`); fixes 1–6 after T7
 
 ---
 
