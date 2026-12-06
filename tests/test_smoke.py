@@ -5,13 +5,13 @@ from collections.abc import Callable
 import numpy as np
 
 from tests.fakes import (
+    BoxKeyedTracker,
     ConstantExpressionClassifier,
     ListFrameSource,
     RecordingEventSink,
     RecordingFrameSink,
     ScriptedFaceDetector,
     ScriptedPersonDetector,
-    SequentialTracker,
 )
 from vultus.face.application.ports import ExpressionClassifier, FaceDetector
 from vultus.face.domain import Face
@@ -60,7 +60,7 @@ def analyzer(
 
 ANALYZE = analyzer(
     ScriptedPersonDetector({0: [Detection(LEFT, 0.9)], 1: [Detection(LEFT, 0.8), Detection(RIGHT, 0.7)]}),
-    SequentialTracker(),
+    BoxKeyedTracker(),
     ScriptedFaceDetector({0: [LEFT_FACE], 1: [LEFT_FACE]}),
     ConstantExpressionClassifier(Expression.HAPPY),
 )
