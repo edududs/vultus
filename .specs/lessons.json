@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 6,
+  "next_id": 10,
   "lessons": [
     {
       "id": "L-001",
@@ -11,17 +11,19 @@
       "text": "When the spec gives a worked example (a size, a limit), drive the real adapter call site with an input that triggers it; testing only the pure helper leaves the wiring unpinned.",
       "signal": "surviving_mutant",
       "scope": "adapters",
-      "status": "candidate",
+      "status": "confirmed",
       "features": [
-        "m1-capture"
+        "m1-capture",
+        "m4-face"
       ],
-      "recurrence": 1,
+      "recurrence": 2,
       "harmful": 0,
       "evidence": [
-        "Q14 window.py:81 (adapters)"
+        "Q14 window.py:81 (adapters)",
+        "M06/M10 yunet.py:90,96 (adapters)"
       ],
       "created": "2026-12-05T22:20:44Z",
-      "last_seen": "2026-12-05T22:20:44Z"
+      "last_seen": "2026-12-06T00:01:02Z"
     },
     {
       "id": "L-002",
@@ -94,6 +96,78 @@
       ],
       "created": "2026-12-05T22:20:45Z",
       "last_seen": "2026-12-05T22:20:45Z"
+    },
+    {
+      "id": "L-006",
+      "key": "surviving_mutant::pin every vendor setting the spec names thresholds options by reading it back from the built object or a pure options builder end to end behaviour on one sample rarely discriminates it",
+      "text": "Pin every vendor setting the spec names (thresholds, options) by reading it back from the built object or a pure options builder; end-to-end behaviour on one sample rarely discriminates it.",
+      "signal": "surviving_mutant",
+      "scope": "adapters",
+      "status": "candidate",
+      "features": [
+        "m4-face"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M12 yunet.py:26, M20 mediapipe_fitter.py:18 (FDT-01, LMK-01) (adapters)"
+      ],
+      "created": "2026-12-06T00:01:02Z",
+      "last_seen": "2026-12-06T00:01:02Z"
+    },
+    {
+      "id": "L-007",
+      "key": "surviving_mutant::pair every property test over a numeric threshold with worked examples at the exact boundary and one past it random draws rarely hit the boundary",
+      "text": "Pair every property test over a numeric threshold with worked examples at the exact boundary and one past it; random draws rarely hit the boundary.",
+      "signal": "surviving_mutant",
+      "scope": "tests",
+      "status": "candidate",
+      "features": [
+        "m4-face"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M18 geometry.py:67 (LMK-05) (tests)"
+      ],
+      "created": "2026-12-06T00:01:03Z",
+      "last_seen": "2026-12-06T00:01:03Z"
+    },
+    {
+      "id": "L-008",
+      "key": "surviving_mutant::choose a test input on which the correct and the plausible wrong implementation give different results and assert that difference once as a guard",
+      "text": "Choose a test input on which the correct and the plausible wrong implementation give different results, and assert that difference once as a guard.",
+      "signal": "surviving_mutant",
+      "scope": "tests",
+      "status": "candidate",
+      "features": [
+        "m4-face"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M10 yunet.py:90 vs test_yunet.py:133-139 (iteration 2) (tests)"
+      ],
+      "created": "2026-12-06T00:06:07Z",
+      "last_seen": "2026-12-06T00:06:07Z"
+    },
+    {
+      "id": "L-009",
+      "key": "surviving_mutant::keep each spec named setting in one place on the production path a second copy of a default in a wrapper is unpinned by tests of the first",
+      "text": "Keep each spec-named setting in one place on the production path; a second copy of a default in a wrapper is unpinned by tests of the first.",
+      "signal": "surviving_mutant",
+      "scope": "adapters",
+      "status": "candidate",
+      "features": [
+        "m4-face"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "N01 yunet.py:76-85 (iteration 2) (adapters)"
+      ],
+      "created": "2026-12-06T00:06:07Z",
+      "last_seen": "2026-12-06T00:06:07Z"
     }
   ]
 }
