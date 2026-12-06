@@ -1,7 +1,13 @@
-# M4 — Face & Landmarks Validation (T1–T7)
+# M4 — Face & Landmarks Validation (T1–T8)
+
+**Overall M4 verdict (HEAD `cd3832a`)**: **PASS ✅**. All 35 ACs are verified: T1–T7 (30) and T8 (5). Gates:
+check 737 passed (exit 0), coverage 95.92 % (exit 0), heavy 69/69 (exit 0) with `VULTUS_FACE_IMAGE` set. Sensor:
+30 of 30 T1–T7 faults killed, and 18 of 18 T8 faults killed. Still open: a human `vlts run --source webcam` check of
+the box and landmarks on a live face. It is a spec Success Criterion, not an AC, and the image-source manual run
+stands in for it. See "T8" at the end.
 
 **Date**: 2026-12-05
-**Spec**: `.specs/features/m4-face/spec.md` (35 ACs; RUN-01..05 belong to T8 and are not implemented yet)
+**Spec**: `.specs/features/m4-face/spec.md` (35 ACs; RUN-01..05 belong to T8, verified in the "T8" section)
 **Diff range**: `2dce6f8..7d4b1c9` (HEAD `7d4b1c91ff3e2f90fa016536d634ee4aaeb32daa`). M4 commits in scope: `9902024` (T1),
 `6d54dc2` (T2), `cba04b7` (T3), `71e0ef8` (T4), `41d4a1c` (T5), `cf510a5` (catalogue), `a5db365` (T6), `bbea6af` (T7).
 `b5adc9a` merges M2 from `main`; M2 code is out of scope apart from the `cf510a5` edits to `src/vultus/cli/models.py`
@@ -436,3 +442,90 @@ before the run and after it.
 non-blocking insertion-probe note (P01). Gates: check 649 passed (exit 0), face heavy 11/11 (exit 0), full heavy
 62/62 (iteration 1, rerun). The fix loop closed in 3 iterations. T8 must re-run the build gate
 (`poe check && poe coverage && poe heavy`) and verify RUN-01..05.
+
+---
+
+## T8 — Faces in `vlts run` (RUN-01..05)
+
+**Diff range**: `b729e27..cd3832a`. `b729e27` merges `main` (M2 complete); `cd3832a` is "feat(cli): show faces and
+landmarks in vlts run". Files:
+- `src/vultus/cli/run.py`: the seams, the `face_stage` decision and the options.
+- `src/vultus/runtime/application/faces.py`: `with_faces`.
+- `tests/test_cli_run_faces.py`: new, 17 tests.
+- `tests/test_cli_doctor.py`: the heavy models line now expects every catalogued asset.
+
+No test was deleted. The `test_cli_doctor.py` change follows the larger catalogue (`cf510a5`) and is not a
+weakening.
+
+### Gates (build gate: `poe check && poe coverage && poe heavy`)
+
+| Gate | Exit | Result |
+| ---- | ---- | ------ |
+| `uv run poe check` | **0** | **737 passed**, 69 deselected |
+| `uv run poe coverage` | **0** | **95.92 %** (floor 87 %); `cli/run.py` 99 %. It misses lines 88 and 93: the bodies of the real seams `open_face_detector` and `open_face_landmarker`, which the heavy and manual runs cover |
+| `VULTUS_FACE_IMAGE=…/messi.jpg uv run poe heavy` | **0** | **69 passed**, 0 failed, 0 skipped (77 s) |
+
+### Spec-Anchored Acceptance Criteria
+
+| AC | Spec-defined outcome | `file:line` + assertion | Result |
+| -- | -------------------- | ----------------------- | ------ |
+| RUN-01 | With person detection on and default options, each frame passes through the face stage with YuNet and **no** landmarker | `test_cli_run_faces.py:88-101` — `models.opened == [YUNET.filename]`, `person.face.box == FACE.box`, `landmarks is None`; `:186-195` — `with_faces` gives the same frame index, timestamp, track and box, plus the face; `:233-248` (end to end, golden video) — exit 0, the face-box edge in the track colour in the recording at `[70, 125]`. Wiring: `run.py:147-154` (`people=analyze is not empty_analysis`, `with_faces`), `faces.py:39-48` | ✅ PASS |
+| RUN-02 | `--landmarks` also fits with MediaPipe | `test_cli_run_faces.py:104-118` — opened `[yunet, face_landmarker.task]`, `landmarks is not None`, `fitter.closes == 1` after the stack (0 inside it); `:262-271` (end to end) — no crops without the flag, 30 crops with it, closed once | ✅ PASS |
+| RUN-03 | `--no-faces` loads no face model and the analysis is M2's | `test_cli_run_faces.py:121-134` — with corrupt face models, `stage is None` and no log; `:198-199` — `with_faces(scene_of, None) is scene_of` (M2's analysis itself); `:274-284` (end to end) — exit 0 with corrupt models present, no `faces dropped`, no warning | ✅ PASS |
+| RUN-04 | Missing model: a warning ending with `run: vlts models pull <name>`, that stage skipped (YuNet missing → no face stage; landmarker missing with `--landmarks` → faces without landmarks), run continues. Corrupt: `vlts: error: …`, exit 1 before the source opens | `test_cli_run_faces.py:137-145` — one record, `.endswith("run: vlts models pull yunet")`, `stage is None`; `:148-163` — one record ending with the `face-landmarker` hint, faces kept, `landmarks is None`; `:166-180` — `CorruptModelError` matching `…pull <name>$` for both models; `:287-294` (end to end) — exit 0, exactly one warning ending with the YuNet hint; `:297-315` (end to end) — exit 1, `stderr.startswith("vlts: error: model yunet")`, ends with the hint, `VideoFileSource` never called. Wiring: `run.py:103-117`, `:155` (the source opens after the stage), `:167-169` | ✅ PASS |
+| RUN-05 | When the stage ran, the summary ends with `  faces dropped: K` (running total) | `test_cli_run_faces.py:242` — `stdout.endswith("  faces dropped: 0\n")`; `:259` — `endswith("  faces dropped: 30\n")` (one stray face per frame over 30 frames, so a running total); `:283`, `:293` — no suffix without a stage. `run.py:173` | ✅ PASS |
+| MDL-04 (re-check through the CLI) | `vlts run --help` does not import mediapipe | `test_cli_run_faces.py:318-326` — the subprocess prints `False` | ✅ PASS |
+
+**Notes (not gaps)**:
+- With `--no-detect`, or a missing person model, no face model is loaded and no face count is printed
+  (`run.py:150`). RUN-01 is stated "with person detection on", and faces without people would all be dropped
+  (ASC-05), so this matches the spec. The missing-person-model warning comes from M2.
+- The live-webcam visual check (Success Criteria) is left to a human. The author's manual run on a real photo
+  (`--source image --landmarks --record`) and the heavy suite cover the real-model path.
+
+### Discrimination Sensor (T8)
+
+Each mutant was run against `tests/test_cli_run_faces.py` and then restored with `git checkout -- <file>` (HEAD
+`cd3832a`). `src/`, `tests/` and `typings/` were clean before and after; `git status --short` was empty at the end.
+
+| # | AC | File:line | Mutation | Killed? |
+| - | -- | --------- | -------- | ------- |
+| T01 | RUN-01 | `run.py:150` | `people=` inverted | ✅ `:242` |
+| T02 | RUN-03 | `run.py:103` | `faces and people` → `faces or people` | ✅ `:121-134` (corrupt model opened) |
+| T03 | RUN-02 | `run.py:117` | Landmarker not closed through the stack | ✅ `:118` |
+| T04 | RUN-04 | `run.py:107` | Corrupt YuNet treated as missing (`except VultusError`) | ✅ `:179` |
+| T05 | RUN-04 | `run.py:114` | Corrupt landmarker treated as missing | ✅ `:179` |
+| T06 | RUN-04 | `run.py:147-155` | Source opened before the face stage | ✅ `:315` |
+| T07 | RUN-05 | `run.py:173` | Suffix omitted | ✅ `:242` |
+| T08 | RUN-05 | `run.py:173` | Count miscounted (`min(K, 1)`) | ✅ `:259` |
+| T09 | RUN-05 | `run.py:173` | Suffix printed without a stage | ✅ `:283` |
+| T10 | RUN-02 | `run.py:110` | Landmarker built without `--landmarks` | ✅ `:97` |
+| T11 | RUN-01 | `faces.py:43` | `with_faces` ignores the stage | ✅ `:194` |
+| T12 | RUN-01 | `faces.py:48` | The stage's people discarded | ✅ `:194` |
+| T13 | RUN-04 | `run.py:108` | Missing-YuNet warning downgraded to debug | ✅ `:144` |
+| T14 | RUN-04 | `run.py:115-116` | Missing landmarker drops the whole stage | ✅ `:157` |
+| T15 | RUN-01 | `run.py:136` | `--faces` off by default | ✅ `:242` |
+| T16 | RUN-02 | `run.py:137-139` | `--landmarks` on by default | ✅ `:268` |
+| T17 | MDL-04 | `run.py:20` | `import mediapipe` eagerly in the CLI | ✅ `:326` |
+| T18 | RUN-04 | `run.py:106` | YuNet path used without `require_model` (no missing/corrupt check) | ✅ `:137-145` |
+
+**Result**: **18/18 killed** — ✅.
+
+### Code Quality (T8)
+
+| Check | Status |
+| ----- | ------ |
+| Composition root holds wiring only (AD-003) | ✅ `face_stage` is a pure decision in `cli/` behind two seams (L-002); `with_faces` lives in `runtime.application`; `test_architecture.py` is green |
+| One model-file rule (project-master ruling) | ✅ `require_model` from M2's `shared/adapters/model_files.py`; M4 adds no lookup of its own |
+| Minimum code / surgical | ✅ The changes to `run.py` add to it and change nothing that was there; nothing beyond RUN-01..05 |
+| Lessons applied | ✅ L-001 (the end-to-end run drives the real call site with fakes behind seams) and L-002 (pure decision plus one end-to-end wiring test) |
+
+### Requirement Traceability, final
+
+| Requirement | Status |
+| ----------- | ------ |
+| FDT-01..06, LMK-01..06, ASC-01..05, SCN-01..04, MDL-01..04, TST-01..03 | ✅ Verified (iterations 1–3) |
+| RUN-01..05 | ✅ Verified (T8) |
+
+**T8 summary**: ✅ PASS. 5 of 5 RUN ACs verified, sensor 18/18, build gate green (737 fast, 95.92 %, 69 heavy).
+**M4 overall**: ✅ PASS. 35 of 35 ACs. Outstanding: the human webcam UAT.
