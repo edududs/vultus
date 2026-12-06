@@ -152,13 +152,16 @@ classifier applies it (CRD-02); `CalibratedScorer`; `vlts calibrate` (`cli/compa
 `tests/test_cli_compare.py`
 **Depends on**: T5 · **Requirement**: CAL-01..03, CRD-01, CRD-02
 **Done when**:
-- [ ] Hypothesis: identity within 1e-6; valid probabilities for any finite bias/T; argmax unchanged by T alone
-- [ ] Fit: deterministic (two calls equal); on a synthetic set biased toward "neutral" the balanced accuracy
+- [x] Hypothesis: identity within 1e-6; valid probabilities for any finite bias/T; argmax unchanged by T alone
+- [x] Fit: deterministic (two calls equal); on a synthetic set biased toward "neutral" the balanced accuracy
       rises and balanced NLL does not rise vs identity; absent class → bias 0; mean bias 0
-- [ ] Classifier with a calibrated card returns calibrated scores (shade ONNX, value asserted)
-- [ ] `vlts calibrate` on a tmp root + stand-in ONNX + tiny FER+ npz: writes copy + card `/2` with policy and
+- [x] Classifier with a calibrated card returns calibrated scores (shade ONNX, value asserted)
+- [x] `vlts calibrate` on a tmp root + stand-in ONNX + tiny FER+ npz: writes copy + card `/2` with policy and
       calibration; `--no-fit` → `calibration null`; < 3 takes → exit 1
-- [ ] Full gate passes
+- [x] Full gate passes
+- Precisions: `T` and `b` both minimise class-balanced NLL (T's grid holds 1.0, so a fit never scores worse
+  than none on its own set — property-tested); `b` stays at sum 0 over present classes by projected descent;
+  the new card names its test split `ferplus/test` (re-measured there), not the input card's.
 **Tests**: unit + integration · **Gate**: full · **Commit**: `feat(learning): per-class calibration stored in the model card`
 
 ### T7: Crop study and the before/after table

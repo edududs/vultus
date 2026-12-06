@@ -138,8 +138,9 @@ uv run vlts evaluate --model models/expression/ferplus-cnn.onnx
 - **The model card** (`<name>.json`, next to `<name>.onnx`) is the contract every consumer obeys: input
   `faces` float32 `[N, 1, 48, 48]` grey pixels 0–255 (BT.601 from BGR, area resize; normalisation is inside
   the model), output `scores` `[N, 7]` probabilities in the order above, the face-crop policy (a square of
-  1.25 × the face box's longer side, centred, borders replicated, not aligned), the model's SHA-256, how it
-  was trained and its test metrics.
+  1.25 × the face box's longer side, centred, borders replicated; `alignment` `none` or `eye-line`), the
+  model's SHA-256, how it was trained, its test metrics and an optional `calibration` (schema
+  `vultus.expression-model-card/2`; `/1` cards from v0.1.0 are still read).
 - Training is seeded (`--seed`): on CPU the same seed gives identical weights (tested). On GPU the run
   uses deterministic kernels; two default runs on the same RTX 4050 gave byte-identical models, but
   another GPU, driver or PyTorch build may not.
@@ -169,6 +170,16 @@ uv run vlts collect list                                   # takes x tags x face
 - Tag both sides of a condition (`glasses` / `no-glasses`, `near` / `far`, `day` / `lamp`): the split by take
   holds out takes that cover each tag, and reports break accuracy down by tag.
 - During capture, go from subtle to strong and move your head a little; for neutral, keep a relaxed face.
+
+Calibrate a model to your takes: a temperature and a per-class bias, fitted on the validation takes of the
+split by take, travel in the model card (schema `/2`) and apply to every prediction. The model file is copied
+unchanged; the card's test metrics are FER+ test re-measured with the calibration.
+
+```console
+uv run vlts calibrate --model models/expression/ferplus-cnn.onnx --out models/expression/ferplus-cnn-cal
+uv run vlts calibrate --model models/expression/ferplus-cnn.onnx --out models/expression/crop-14 --crop-scale 1.4 --align --no-fit
+uv run vlts run --expression-model models/expression/ferplus-cnn-cal.onnx
+```
 
 ## Development
 

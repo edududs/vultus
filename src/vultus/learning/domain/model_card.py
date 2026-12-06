@@ -16,6 +16,7 @@ from numpy.typing import NDArray
 from vultus.shared.domain import BoundingBox, Expression, InvalidValueError
 
 from .arrays import CLASS_COUNT, MODEL_SIDE
+from .calibration import Calibration
 from .json_fields import JsonFields
 from .metrics import ConfusionMatrix
 from .training import TrainingConfig, TrainingSummary
@@ -111,6 +112,8 @@ class ExpressionModelCard:
     crop: FaceCropPolicy
     training: TrainingProvenance
     test: CardMetrics
+    calibration: Calibration | None = None
+    """Applied to every prediction when present (CRD-02); `test` was measured with it."""
 
     def __post_init__(self) -> None:
         _require(bool(self.name), "name must not be empty")
@@ -153,7 +156,7 @@ class ExpressionModelCard:
                 "border": crop.border,
                 "alignment": ALIGNMENTS[crop.aligned],
             },
-            "calibration": None,
+            "calibration": None if self.calibration is None else self.calibration.to_json_dict(),
             "training": {
                 "dataset": training.dataset,
                 "config": _config_dict(training.config),
@@ -206,8 +209,7 @@ class ExpressionModelCard:
         _require(output.items("shape") == [None, CLASS_COUNT], f"output must be [N, {CLASS_COUNT}]")
         value_max = inputs.numbers("value_range", 2)[1]
         crop, training, test = card.section("face_crop"), card.section("training"), card.section("test")
-        if schema == CARD_SCHEMA:
-            _require(card.value("calibration") is None, "card field calibration is not supported yet")
+        calibration = card.value("calibration") if schema == CARD_SCHEMA else None
         config, summary = training.section("config"), training
         return cls(
             name=card.text("name"),
@@ -246,6 +248,9 @@ class ExpressionModelCard:
                 versions=_versions(training.section("versions")),
             ),
             test=CardMetrics(split=test.text("split"), confusion=ConfusionMatrix(_matrix(test))),
+            calibration=None
+            if calibration is None
+            else Calibration.from_json_dict(calibration, "card field calibration"),
         )
 
 

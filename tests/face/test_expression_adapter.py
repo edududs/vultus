@@ -1,6 +1,7 @@
 """XPR-01..06: the ONNX expression classifier crops, batches and reads faces as its model card says, and
 refuses a card it cannot honour."""
 
+import dataclasses
 import inspect
 import json
 import math
@@ -19,7 +20,7 @@ from vultus.face.adapters.expression import (
     read_model_card,
 )
 from vultus.face.domain import Face
-from vultus.learning.domain import ExpressionModelCard, FaceCropPolicy, ModelInterface
+from vultus.learning.domain import Calibration, ExpressionModelCard, FaceCropPolicy, ModelInterface
 from vultus.shared.adapters.files import sha256_of
 from vultus.shared.adapters.onnx_runtime import CPU_ONLY, CUDA_FIRST
 from vultus.shared.domain import CorruptModelError, Expression, Frame, MissingModelError
@@ -238,3 +239,32 @@ def test_a_model_file_onnx_runtime_cannot_load_is_corrupt(tmp_path: Path) -> Non
 def test_sessions_ask_for_cuda_first_by_default() -> None:
     """XPR-06 (the real provider is checked by the heavy test)."""
     assert inspect.signature(open_expression_classifier).parameters["providers"].default == CUDA_FIRST
+
+
+# --- calibration (CRD-02) ------------------------------------------------------------------------------
+
+CALIBRATION = Calibration(2.0, np.array([0, 0, 0, 1.5, 0, 0, -1.5], dtype=np.float32), "takes/validation", 40)
+
+
+def test_a_calibrated_card_turns_every_prediction_into_calibrated_scores(tmp_path: Path) -> None:
+    session = RecordingExpressionSession()  # uniform probabilities: calibrated, softmax(bias) exactly
+    calibrated = dataclasses.replace(card(write_expression_model(tmp_path)), calibration=CALIBRATION)
+
+    predictions = OnnxExpressionClassifier(session, calibrated).classify(NOISE, [CENTRE, CORNER])
+
+    expected = np.exp(CALIBRATION.bias) / np.exp(CALIBRATION.bias).sum()
+    for prediction in predictions:
+        np.testing.assert_allclose(prediction.scores, expected, atol=1e-6)
+        assert prediction.top is Expression.HAPPY
+
+
+def test_a_calibrated_card_on_disk_is_honoured_by_the_real_onnx_path(tmp_path: Path) -> None:
+    plain_model = write_expression_model(tmp_path / "plain")
+    plain = open_expression_classifier(plain_model, CPU_ONLY).classify(NOISE, [CENTRE])[0]
+    model = write_expression_model(
+        tmp_path / "calibrated", edit=lambda d: d.update(calibration=CALIBRATION.to_json_dict())
+    )
+
+    calibrated = open_expression_classifier(model, CPU_ONLY).classify(NOISE, [CENTRE])[0]
+
+    np.testing.assert_allclose(calibrated.scores, CALIBRATION.apply(plain.scores[None, :])[0], atol=1e-6)

@@ -1,6 +1,13 @@
 """Learning domain: labelled samples, FER+ labels, splits, training values."""
 
 from .arrays import CLASS_COUNT, MODEL_SIDE, LabelledArrays
+from .calibration import (
+    TEMPERATURES,
+    Calibration,
+    balanced_nll,
+    fit_calibration,
+    identity_calibration,
+)
 from .collection import (
     STORED_MAX_SIDE,
     STORED_SCALE,
@@ -74,7 +81,9 @@ __all__ = [
     "STORED_MAX_SIDE",
     "STORED_SCALE",
     "TAKE_SCHEMA",
+    "TEMPERATURES",
     "THUMBNAIL_SIDE",
+    "Calibration",
     "CardMetrics",
     "CollectPlan",
     "ConfusionMatrix",
@@ -102,10 +111,13 @@ __all__ = [
     "TrainingConfig",
     "TrainingProvenance",
     "TrainingSummary",
+    "balanced_nll",
     "canonical_order",
     "capture_hint",
     "class_weights",
     "face_sidecar",
+    "fit_calibration",
+    "identity_calibration",
     "is_better",
     "luma",
     "majority_label",

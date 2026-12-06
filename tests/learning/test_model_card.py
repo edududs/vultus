@@ -14,6 +14,7 @@ from vultus.learning.domain import (
     CARD_SCHEMA,
     CARD_SCHEMA_V1,
     CLASS_COUNT,
+    Calibration,
     CardMetrics,
     ConfusionMatrix,
     ExpressionModelCard,
@@ -142,6 +143,30 @@ def test_a_v1_card_with_v2_fields_is_refused() -> None:
     data = as_v1(as_json(make_card()))
     cast("dict[str, object]", data["face_crop"])["aligned"] = "no"
     with pytest.raises(InvalidValueError, match="aligned must be a boolean"):
+        ExpressionModelCard.from_json_dict(data)
+
+
+def test_a_calibrated_card_round_trips() -> None:
+    """CRD-01: `calibration` is the fitted temperature and bias, or null."""
+    calibration = Calibration(1.4, np.arange(CLASS_COUNT, dtype=np.float32) - 3, "takes/validation", 812)
+    card = dataclasses.replace(make_card(), calibration=calibration)
+    data = as_json(card)
+    assert data["calibration"] == {
+        "temperature": 1.4,
+        "bias": [-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0],
+        "fitted_on": "takes/validation",
+        "samples": 812,
+    }
+    again = ExpressionModelCard.from_json_dict(data)
+    assert again.to_json_dict() == card.to_json_dict()
+    assert again.calibration is not None
+    assert as_v1(as_json(make_card())).get("calibration", "absent") == "absent"
+
+
+def test_an_ill_formed_calibration_is_refused() -> None:
+    data = as_json(make_card())
+    data["calibration"] = {"temperature": -1.0, "bias": [0.0] * CLASS_COUNT, "fitted_on": "v", "samples": 3}
+    with pytest.raises(InvalidValueError, match="temperature"):
         ExpressionModelCard.from_json_dict(data)
 
 

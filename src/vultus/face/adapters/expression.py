@@ -53,6 +53,8 @@ class OnnxExpressionClassifier:
         if scores.shape != (len(faces), CLASS_COUNT):
             msg = f"model {self._card.name} returned scores of shape {scores.shape} for {len(faces)} faces"
             raise CorruptModelError(msg)
+        if self._card.calibration is not None:  # CRD-02: smoothing then works on calibrated scores
+            scores = self._card.calibration.apply(scores)
         return [ExpressionPrediction(row) for row in scores]
 
 

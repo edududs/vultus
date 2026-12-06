@@ -181,7 +181,7 @@ know which conditions still need takes.
 1. **CAL-01** `Calibration(temperature, bias)` SHALL map probabilities to `softmax(log(max(p, 1e-12)) / T + b)`;
    `T = 1, b = 0` SHALL return the input (±1e-6); output rows SHALL be valid `ExpressionPrediction` scores.
 2. **CAL-02** `fit_calibration(probabilities, labels)` SHALL be deterministic; on a set where adding a bias can
-   move predictions toward under-predicted classes it SHALL not lower class-balanced NLL relative to the
+   move predictions toward under-predicted classes it SHALL not raise class-balanced NLL relative to the
    identity; classes absent from the labels get bias 0; bias has mean 0.
 3. **CAL-03** WHEN `vlts calibrate --model IN --out OUT --root R [--crop-scale S] [--align] [--fit/--no-fit]`
    runs THEN it SHALL write `OUT.onnx` (byte copy of IN) and `OUT.json` with the crop policy given (default:
