@@ -10,7 +10,7 @@ flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimin
 
 ---
 
-**Design**: `.specs/features/m3-tracking/design.md` · **Status**: Done (T1–T7), Verifier pending
+**Design**: `.specs/features/m3-tracking/design.md` · **Status**: Done (T1–T7) · Verifier PASS (iteration 2, `validation.md`)
 
 | Task | Commit | Gate |
 | ---- | ------ | ---- |
@@ -20,6 +20,7 @@ flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimin
 | T4 | `457ef99` | check ✅ (design: expiry before association) |
 | T5 | `995f1e5` | check ✅ |
 | T6 | `c4d1113` | check + coverage 96.32 % ✅ |
+| Fix (SPG-1) | `c1155f0` | check + coverage 96.32 % ✅ · only lost tracks expire; RUN-08 video case |
 | T7 | `aa1da58` | check + coverage + heavy (70 passed, 2 skipped: no `VULTUS_FACE_IMAGE`) ✅ · PERF-02 median 0.46 ms |
 
 7 tasks → one batch, executed inline by the milestone master; the Verifier runs as a fresh sub-agent after T7.
@@ -85,12 +86,12 @@ BYT-06, ARC-05, ARC-06
 
 **Done when**:
 
-- [ ] Hypothesis: result equals the brute-force optimum (max #pairs with IoU ≥ min, then min total `1 − IoU`) on
+- [x] Hypothesis: result equals the brute-force optimum (max #pairs with IoU ≥ min, then min total `1 − IoU`) on
       random ≤ 4×4 matrices; each row/column at most once; matched ∪ unmatched partitions both sides; sorted.
-- [ ] `iou == min_iou` matches, `np.nextafter(min_iou, 0)` does not (L-009); empty rows/columns → all unmatched.
-- [ ] Guard: the real `LIBRARY_DOORS` opens scipy for `vultus.tracking.domain.assignment`; the same import in
+- [x] `iou == min_iou` matches, `np.nextafter(min_iou, 0)` does not (L-009); empty rows/columns → all unmatched.
+- [x] Guard: the real `LIBRARY_DOORS` opens scipy for `vultus.tracking.domain.assignment`; the same import in
       `vultus.tracking.domain.bytetrack` is a violation; full guard green.
-- [ ] Quick gate passes.
+- [x] Quick gate passes.
 
 **Tests**: unit · **Gate**: quick · **Commit**: `feat(tracking): add Hungarian assignment through the scipy door`
 
@@ -105,10 +106,10 @@ BYT-06, ARC-05, ARC-06
 
 **Done when**:
 
-- [ ] Hypothesis: `iou_matrix` equals `BoundingBox.iou` pairwise (abs 1e-9); shape `(n, m)` incl. 0; symmetric.
-- [ ] A degenerate row (zero/negative width or height, NaN) gives 0 against every box, no warning/exception.
-- [ ] `to_xyxy(to_xyah(b)) ≈ b`; `to_xyah` of a known box gives the hand-computed `cx, cy, w/h, h`.
-- [ ] Quick gate passes.
+- [x] Hypothesis: `iou_matrix` equals `BoundingBox.iou` pairwise (abs 1e-9); shape `(n, m)` incl. 0; symmetric.
+- [x] A degenerate row (zero/negative width or height, NaN) gives 0 against every box, no warning/exception.
+- [x] `to_xyxy(to_xyah(b)) ≈ b`; `to_xyah` of a known box gives the hand-computed `cx, cy, w/h, h`.
+- [x] Quick gate passes.
 
 **Tests**: unit · **Gate**: quick · **Commit**: `feat(tracking): add vectorised box geometry for the tracker`
 
@@ -125,14 +126,14 @@ BYT-06, ARC-05, ARC-06
 
 - [x] KAL-01: predict by `dt > 0` → larger trace, no smaller variance (spec amended: not PSD); `dt = 0` →
       identical; `dt < 0` → `InvalidValueError`.
-- [ ] KAL-02: update → `P − P'` PSD, smaller trace, `P'` symmetric.
-- [ ] KAL-03: 60 updates of one static box → mean box within 1e-3 px, |velocity| < 1e-3.
-- [ ] KAL-04: constant-velocity box measured each step → prediction error < 0.5 px after 30 steps.
-- [ ] KAL-05: `predict(state, 1/30)` equals a hand-written ByteTrack one-frame step (mean and covariance);
+- [x] KAL-02: update → `P − P'` PSD, smaller trace, `P'` symmetric.
+- [x] KAL-03: 60 updates of one static box → mean box within 1e-3 px, |velocity| < 1e-3.
+- [x] KAL-04: constant-velocity box measured each step → prediction error < 0.5 px after 30 steps.
+- [x] KAL-05: `predict(state, 1/30)` equals a hand-written ByteTrack one-frame step (mean and covariance);
       `predict(·, 2/30)` advances the mean twice as far.
-- [ ] KAL-06: `initiate` mean[:4] == the box's xyah exactly, velocity 0; inputs never mutated; `MotionState`
+- [x] KAL-06: `initiate` mean[:4] == the box's xyah exactly, velocity 0; inputs never mutated; `MotionState`
       refuses mismatched shapes.
-- [ ] Quick gate passes.
+- [x] Quick gate passes.
 
 **Tests**: unit · **Gate**: quick · **Commit**: `feat(tracking): add a time-based constant-velocity Kalman filter`
 
@@ -149,18 +150,18 @@ cases, config validation
 
 **Done when**:
 
-- [ ] Config: defaults equal ByteTrack's (pinned one by one); each invalid combination in the spec's edge case
+- [x] Config: defaults equal ByteTrack's (pinned one by one); each invalid combination in the spec's edge case
       raises `InvalidValueError`.
-- [ ] BYT-01 low-band detection keeps a confirmed track (returned with the low score); BYT-02 low band never births
+- [x] BYT-01 low-band detection keeps a confirmed track (returned with the low score); BYT-02 low band never births
       (first step included); BYT-03 `0.1` exactly is ignored, `nextafter(0.1, 1)` is low; BYT-04 `0.6` births,
       `nextafter(0.6, 0)` does not, `0.5` exactly is low not high (L-009).
-- [ ] BYT-05 IoU exactly 0.2 / 0.5 / 0.3 matches in its stage, just below does not (constructed boxes).
-- [ ] BYT-07 tentative missing one step is removed and never returned; BYT-08 a lost track is not revived by a
+- [x] BYT-05 IoU exactly 0.2 / 0.5 / 0.3 matches in its stage, just below does not (constructed boxes).
+- [x] BYT-07 tentative missing one step is removed and never returned; BYT-08 a lost track is not revived by a
       low-score detection, but is by a high one.
-- [ ] Lost buffer: missing exactly `1.0 s` → still revivable; `nextafter(1.0, 2)` → removed (L-009).
-- [ ] Decreasing timestamp raises; equal timestamp accepted; degenerate prediction → no exception, no match.
-- [ ] Returned tracks carry this step's detection box/score, sorted by `track_id`.
-- [ ] Quick gate passes.
+- [x] Lost buffer: missing exactly `1.0 s` → still revivable; `nextafter(1.0, 2)` → removed (L-009).
+- [x] Decreasing timestamp raises; equal timestamp accepted; degenerate prediction → no exception, no match.
+- [x] Returned tracks carry this step's detection box/score, sorted by `track_id`.
+- [x] Quick gate passes.
 
 **Tests**: unit · **Gate**: quick · **Commit**: `feat(tracking): add ByteTracker with two-stage association`
 
@@ -177,11 +178,11 @@ ByteTracker; `SequentialTracker` fake replaced by `BoxKeyedTracker`.
 
 **Done when**:
 
-- [ ] TRK-01..08 each one test on ByteTracker with a sequence that a plausible wrong tracker fails (e.g. TRK-02
+- [x] TRK-01..08 each one test on ByteTracker with a sequence that a plausible wrong tracker fails (e.g. TRK-02
       fails with greedy nearest-centre matching without velocity; TRK-06 fails with a frame-count buffer).
-- [ ] Contract suite green on `BoxKeyedTracker` and `ByteTracker`.
-- [ ] No test imports the provisional tracker anymore except the files T6 deletes.
-- [ ] Quick gate passes; test count only grows.
+- [x] Contract suite green on `BoxKeyedTracker` and `ByteTracker`.
+- [x] No test imports the provisional tracker anymore except the files T6 deletes.
+- [x] Quick gate passes; test count only grows.
 
 **Tests**: unit + contract · **Gate**: quick · **Commit**: `test(tracking): pin ByteTrack scenarios and the Tracker contract`
 
@@ -199,13 +200,13 @@ deleted `tracking/{domain,adapters}/provisional.py`, `tests/tracking/test_provis
 
 **Done when**:
 
-- [ ] RUN-07: the detector `person_analysis` builds reads back `score_threshold == ByteTrackConfig().low_threshold`
+- [x] RUN-07: the detector `person_analysis` builds reads back `score_threshold == ByteTrackConfig().low_threshold`
       (0.1) and `open_person_detector` without the argument still reads 0.5.
-- [ ] RUN-08 at the real call site (L-001): `vlts run --source image` with a synthetic model returning one 0.9
+- [x] RUN-08 at the real call site (L-001): `vlts run --source image` with a synthetic model returning one 0.9
       person records a box with ID 1's colour; with one 0.3 person records no box (pixel check against the
       background, L-004 style).
-- [ ] RUN-06: `rg provisional src tests` finds nothing; `PerFrameTracker` gone.
-- [ ] Full gate passes (coverage ≥ 87 %).
+- [x] RUN-06: `rg provisional src tests` finds nothing; `PerFrameTracker` gone.
+- [x] Full gate passes (coverage ≥ 87 %).
 
 **Tests**: unit + integration · **Gate**: full · **Commit**: `feat(cli): track people with ByteTrack in vlts run`
 
@@ -221,11 +222,11 @@ deleted `tracking/{domain,adapters}/provisional.py`, `tests/tracking/test_provis
 
 **Done when**:
 
-- [ ] PERF-02: 20 tracks, 20 detections moving 2 px/step, 20 warm-up + 200 timed updates → median < 1 ms, printed.
-- [ ] RUN-09: `person_analysis` on the real model, synthetic golden frames 160×120 and 1280×720 over 10 frames →
+- [x] PERF-02: 20 tracks, 20 detections moving 2 px/step, 20 warm-up + 200 timed updates → median < 1 ms, printed.
+- [x] RUN-09: `person_analysis` on the real model, synthetic golden frames 160×120 and 1280×720 over 10 frames →
       no person on any frame.
-- [ ] `MODELS_DIR` = `VLTS_MODELS_DIR` when set, else the repo's `models/`; `test_yolox_heavy` uses `model_file`.
-- [ ] `uv run poe heavy` green with `VLTS_MODELS_DIR` pointing at the main checkout's models; full gate passes.
+- [x] `MODELS_DIR` = `VLTS_MODELS_DIR` when set, else the repo's `models/`; `test_yolox_heavy` uses `model_file`.
+- [x] `uv run poe heavy` green with `VLTS_MODELS_DIR` pointing at the main checkout's models; full gate passes.
 
 **Tests**: heavy · **Gate**: full + heavy · **Commit**: `test(tracking): measure ByteTrack latency and the low-threshold path`
 

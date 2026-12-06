@@ -11,11 +11,11 @@ person. M3 replaces the provisional tracker with an own ByteTrack (AD-006).
 
 ## Goals
 
-- [ ] A person keeps one `track_id` while they stay in the scene, through crossings, brief occlusions and dropped
+- [x] A person keeps one `track_id` while they stay in the scene, through crossings, brief occlusions and dropped
       frames; an ID is never given to anyone else (FR-05).
-- [ ] Tracker update stays negligible inside the 33 ms frame budget: warm median < 1 ms for ≤ 20 detections
+- [x] Tracker update stays negligible inside the 33 ms frame budget: warm median < 1 ms for ≤ 20 detections
       (NFR-01).
-- [ ] The provisional tracker is gone and `vlts run` tracks with ByteTrack.
+- [x] The provisional tracker is gone and `vlts run` tracks with ByteTrack.
 
 ## Out of Scope
 
@@ -210,19 +210,19 @@ so that a moving person's next box is predicted for association.
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| KAL-01..06 | P1 Motion model | Execute | Implementing |
-| BYT-06, ARC-05 | P1 Association (assignment door) | Execute | Implementing |
-| BYT-01..05, BYT-07, BYT-08 | P1 Association | Execute | Implementing |
-| TRK-01..08 | P1 Stable IDs | Execute | Implementing |
-| CON-01 | P1 Contract | Execute | Implementing |
-| RUN-06..09 | P1 `vlts run` | Execute | Implementing |
-| ARC-06 | P1 Architecture | Execute | Implementing |
-| PERF-02 | P2 Performance | Execute | Implementing |
+| KAL-01..06 | P1 Motion model | Verify | Verified |
+| BYT-06, ARC-05 | P1 Association (assignment door) | Verify | Verified |
+| BYT-01..05, BYT-07, BYT-08 | P1 Association | Verify | Verified |
+| TRK-01..08 | P1 Stable IDs | Verify | Verified |
+| CON-01 | P1 Contract | Verify | Verified |
+| RUN-06..09 | P1 `vlts run` | Verify | Verified |
+| ARC-06 | P1 Architecture | Verify | Verified |
+| PERF-02 | P2 Performance | Verify | Verified |
 
 **Coverage:** 35 total, 35 mapped to tasks, 0 unmapped.
 
 ## Success Criteria
 
-- [ ] All TRK/BYT/KAL scenarios pass on synthetic sequences; contract suite green on fake + ByteTracker.
-- [ ] `uv run poe check` exits 0; coverage ≥ 87 %; heavy suite green with the real models.
-- [ ] PERF-02 median reported (< 1 ms).
+- [x] All TRK/BYT/KAL scenarios pass on synthetic sequences; contract suite green on fake + ByteTracker.
+- [x] `uv run poe check` exits 0; coverage ≥ 87 %; heavy suite green with the real models.
+- [x] PERF-02 median reported (< 1 ms).

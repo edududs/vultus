@@ -84,6 +84,12 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: N01 yunet.py:76-85 (iteration 2) (adapters)
 - last seen: 2026-12-06T00:42:01Z
 
+### L-013 — When a validator accepts a config value, specify and test the behaviour at the smallest accepted value, so no valid config yields a component that cannot work.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `domain` · harmful: 0
+- features: m3-tracking
+- evidence: SPG-1 tracking/domain/bytetrack.py:98 (lost_seconds below one frame period drops tracked people) (domain)
+- last seen: 2026-12-06T01:56:24Z
+
 ## Quarantined (failed when applied — ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.
