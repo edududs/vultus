@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 
 from tests.face.real_models import MODELS_DIR
-from vultus.face.adapters.expression import DEFAULT_EXPRESSION_MODEL, open_expression_classifier
+from vultus.face.adapters.expression import open_expression_classifier
+from vultus.face.adapters.models import DEFAULT_EXPRESSION_MODEL
 from vultus.face.domain import ExpressionPrediction, Face
 from vultus.shared.domain import BoundingBox, Frame
 

@@ -1,11 +1,12 @@
-"""`vlts run`: open a source, find the people in it, show and/or record it, close everything opened
-(CLI-01, CLI-02, RUN-03..05)."""
+"""`vlts run`: open a source, find the people in it, read their faces' expressions, show and/or record it,
+close everything opened (CLI-01, CLI-02, RUN-03..05, WIR-01..07)."""
 
 import logging
 from collections.abc import Callable, Sequence
 from contextlib import ExitStack, closing
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
@@ -18,12 +19,15 @@ from vultus.capture.adapters.video import VideoFileSource
 from vultus.capture.application.ports import FrameSource
 from vultus.cli.options import INTERRUPTED, ModelsDir
 from vultus.face.adapters.landmarks import FACE_LANDMARKER, CroppingFaceLandmarker, mediapipe_landmarker
+from vultus.face.adapters.models import DEFAULT_EXPRESSION_MODEL
 from vultus.face.adapters.yunet import YUNET, YuNetFaceDetector
-from vultus.face.application.ports import FaceDetector
+from vultus.face.application.ports import ExpressionClassifier, FaceDetector
+from vultus.face.domain import ExpressionSmoother
 from vultus.output.adapters.hardware.window import LiveWindow
 from vultus.output.adapters.video import VideoFileSink
 from vultus.output.domain import fourcc_for
 from vultus.runtime.application.analysis import PersonAnalysis, empty_analysis
+from vultus.runtime.application.expressions import ExpressionReader
 from vultus.runtime.application.faces import FaceStage, with_faces
 from vultus.runtime.application.sequential import SequentialPipelineRunner
 from vultus.shared.adapters.model_files import DEFAULT_MODELS_DIR, require_model
@@ -107,13 +111,49 @@ def open_face_landmarker(path: Path) -> CroppingFaceLandmarker:
     return mediapipe_landmarker(path)
 
 
-def face_stage(
-    *, faces: bool, landmarks: bool, people: bool, models_dir: Path, stack: ExitStack
+def expression_model_path(models_dir: Path, explicit: Path | None) -> Path:
+    """`--expression-model` when given, else where `vlts train` puts its model under `--models-dir`."""
+    return models_dir / DEFAULT_EXPRESSION_MODEL if explicit is None else explicit
+
+
+def open_expression_classifier(path: Path) -> ExpressionClassifier:
+    """The trained model on ONNX Runtime, CUDA first (imported only now, WIR-06): the seam tests replace."""
+    from vultus.face.adapters.expression import open_expression_classifier as open_onnx  # noqa: PLC0415
+
+    return open_onnx(path)
+
+
+def expression_reader(*, expressions: bool, model: Path) -> ExpressionReader | None:
+    """What reads the faces' expressions (WIR-01, WIR-03): nothing with `--no-expressions`; nothing, after one
+    warning, when the model is missing. A corrupt model or card raises `CorruptModelError` (exit 1)."""
+    if not expressions:
+        return None
+    try:
+        classifier = open_expression_classifier(model)
+    except MissingModelError as error:
+        logger.warning("expression reading is off: %s", error)
+        return None
+    return ExpressionReader(classifier, ExpressionSmoother())
+
+
+def no_reader() -> ExpressionReader | None:
+    return None
+
+
+def face_stage(  # noqa: PLR0913 - one parameter per stage option
+    *,
+    faces: bool,
+    landmarks: bool,
+    people: bool,
+    models_dir: Path,
+    stack: ExitStack,
+    reader: Callable[[], ExpressionReader | None] = no_reader,
 ) -> FaceStage | None:
     """The face stage `vlts run` adds after the people (RUN-01..04): none with `--no-faces` or without people
     to give faces to; none, after one warning, when YuNet is missing; faces without landmarks, after one
-    warning, when `--landmarks` is asked for and the landmarker is missing. A corrupt model raises
-    `CorruptModelError` (exit 1). The landmarker is closed with `stack`."""
+    warning, when `--landmarks` is asked for and the landmarker is missing. `reader` is built only once there
+    are faces to read (WIR-05). A corrupt model raises `CorruptModelError` (exit 1). The landmarker is closed
+    with `stack`."""
     if not (faces and people):
         return None
     try:
@@ -121,14 +161,15 @@ def face_stage(
     except MissingModelError as error:
         logger.warning("face detection is off: %s", error)
         return None
+    expressions = reader()
     if not landmarks:
-        return FaceStage(detector, None)
+        return FaceStage(detector, None, expressions)
     try:
         path = require_model(FACE_LANDMARKER, models_dir)
     except MissingModelError as error:
         logger.warning("face landmarks are off: %s", error)
-        return FaceStage(detector, None)
-    return FaceStage(detector, stack.enter_context(closing(open_face_landmarker(path))))
+        return FaceStage(detector, None, expressions)
+    return FaceStage(detector, stack.enter_context(closing(open_face_landmarker(path))), expressions)
 
 
 def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
@@ -151,9 +192,21 @@ def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
     landmarks: Annotated[
         bool, typer.Option("--landmarks", help="Also fit face landmarks (MediaPipe, slower).")
     ] = False,
+    expressions: Annotated[
+        bool,
+        typer.Option(
+            "--expressions/--no-expressions", help="Read each face's expression (needs vlts train first)."
+        ),
+    ] = True,
+    expression_model: Annotated[
+        Path | None,
+        typer.Option(
+            help="The trained expression model (default: <models-dir>/expression/ferplus-cnn.onnx)."
+        ),
+    ] = None,
     models_dir: ModelsDir = DEFAULT_MODELS_DIR,
 ) -> None:
-    """Watch a webcam, a video, an image or the screen and box the people in it."""
+    """Watch a webcam, a video, an image or the screen: box the people in it and read their expressions."""
     _check_options(source, path, camera, monitor, record)
     try:
         analyze = person_analysis(detect=not no_detect, models_dir=models_dir, asset=PERSON_DETECTOR)
@@ -164,6 +217,11 @@ def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
                 people=analyze is not empty_analysis,
                 models_dir=models_dir,
                 stack=stack,
+                reader=partial(
+                    expression_reader,
+                    expressions=expressions,
+                    model=expression_model_path(models_dir, expression_model),
+                ),
             )
             analyze = with_faces(analyze, stage)
             frame_source = stack.enter_context(closing(_open_source(source, path, camera, monitor)))

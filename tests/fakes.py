@@ -239,9 +239,11 @@ class InMemoryLabelledDataset:
 
 
 class RecordingWindow:
-    """Stands in for the live window: remembers how it was built and how often it was held; shows nothing."""
+    """Stands in for the live window: remembers how it was built, what it was shown and how often it was held;
+    draws nothing."""
 
     built: list[dict[str, bool]] = []  # noqa: RUF012 - class-wide registry, reset per test
+    shown: list[SceneAnalysis] = []  # noqa: RUF012 - class-wide registry, reset per test
     holds = 0
 
     def __init__(self, *, exclude_from_capture: bool, paced: bool) -> None:
@@ -250,10 +252,12 @@ class RecordingWindow:
     @classmethod
     def reset(cls) -> None:
         cls.built = []
+        cls.shown = []
         cls.holds = 0
 
     def show(self, frame: Frame, analysis: SceneAnalysis) -> SinkSignal:
-        del frame, analysis
+        del frame
+        RecordingWindow.shown.append(analysis)
         return SinkSignal.CONTINUE
 
     def hold(self) -> None:

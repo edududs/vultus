@@ -13,15 +13,12 @@ from typing import cast
 import cv2
 import numpy as np
 
+from vultus.face.adapters.models import TRAIN_HINT
 from vultus.face.domain import ExpressionPrediction, Face, pixel_square, replicate_crop
 from vultus.learning.domain import CLASS_COUNT, ExpressionModelCard, ModelInterface
 from vultus.shared.adapters.files import sha256_of
 from vultus.shared.adapters.onnx_runtime import CUDA_FIRST, OnnxSession, open_session
 from vultus.shared.domain import CorruptModelError, Frame, InvalidValueError, MissingModelError
-
-TRAIN_HINT = "run: vlts train"
-DEFAULT_EXPRESSION_MODEL = Path("expression/ferplus-cnn.onnx")
-"""Where `vlts train` puts its model by default, relative to the models directory."""
 
 IMPLEMENTED = ModelInterface()
 """The grey conversion and resize this adapter performs, named as the trainer names them on the card."""
