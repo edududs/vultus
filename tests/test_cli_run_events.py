@@ -13,6 +13,7 @@ from tests.onnx_models import end2end_detector, install
 from tests.test_cli_run_faces import FACE, PERSON_ROW, FaceModels
 from vultus.cli import run as run_module
 from vultus.cli.app import app
+from vultus.output.adapters.jsonl import JsonlEventSink
 from vultus.output.domain import EVENTS_SCHEMA
 from vultus.shared.domain import Frame, InvalidFrameError
 from vultus.tracking.adapters.models import PERSON_DETECTOR
@@ -130,3 +131,37 @@ def test_the_timeline_is_complete_up_to_an_error_or_ctrl_c(
 
     assert code == exit_code
     assert [record["frame_index"] for record in lines(events)] == [0, 1, 2]
+
+
+class ClosingSink(JsonlEventSink):
+    """The real sink, counting how often the run closes it."""
+
+    closes: list[Path] = []  # noqa: RUF012 - class-wide registry, reset per test
+
+    def close(self) -> None:
+        ClosingSink.closes.append(self.path)
+        super().close()
+
+
+@pytest.mark.parametrize(
+    "ending", [(None, 0), (InvalidFrameError("broken frame"), 1), (KeyboardInterrupt(), 130)], ids=str
+)
+def test_the_run_closes_the_timeline_on_every_way_out(
+    golden_video: Path,
+    people: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    ending: tuple[BaseException | None, int],
+) -> None:
+    """EVT-04: normal end, error (exit 1) and Ctrl+C (exit 130) all close the sink."""
+    error, exit_code = ending
+    ClosingSink.closes = []
+    monkeypatch.setattr(run_module, "JsonlEventSink", ClosingSink)
+    if error is not None:
+        monkeypatch.setattr(run_module, "VideoFileSource", lambda _: FailingSource(error))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+    events = tmp_path / "events.jsonl"
+
+    code, _, _ = vlts_run(golden_video, people, events)
+
+    assert code == exit_code
+    assert ClosingSink.closes == [events]
