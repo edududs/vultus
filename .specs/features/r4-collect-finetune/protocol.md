@@ -1,8 +1,9 @@
 # R4 — Recording protocol (for the owner)
 
 One `vlts collect` run = one **take** ≈ 1.5 min: 5 s to get ready, then for each of the 7 expressions
-(angry, disgust, fear, happy, sad, surprise, neutral) a 3 s cue and 10 s of capture. During the 10 s:
-**start subtle and end strong**, move the head a little (turn/tilt ~15°), keep looking roughly at the screen.
+(angry, disgust, fear, happy, sad, surprise, neutral) a 3 s cue and 10 s of capture. During the 10 s of the
+six expressions: **start subtle and end strong**; for **neutral: a relaxed face**, no expression held. Always
+move the head a little (turn/tilt ~15°) and keep looking roughly at the screen.
 `q`/Esc aborts and discards the take; nothing half-written is kept.
 
 ## Conditions (tag both sides, every take)

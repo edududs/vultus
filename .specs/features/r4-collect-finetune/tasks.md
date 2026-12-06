@@ -89,7 +89,7 @@ Then: real experiments (study → calibrate → train → compare) and the Verif
 (`output/adapters/hardware/cue_window.py`); `cli/collect.py` (`collect` group: record callback + `list`
 rows/totals/abandoned/broken), registered in `cli/app.py`; README "Collect your own data".
 **Where**: as listed + `tests/learning/test_takes.py`, `tests/test_cli_collect.py`
-**Depends on**: T2 · **Requirement**: TAK-01..05, COL-01, COL-05, COL-06, LST-01, LST-04, LST-05
+**Depends on**: T2 · **Requirement**: TAK-01..05, COL-01, COL-05..08, LST-01, LST-04, LST-05
 **Done when**:
 - [ ] Writer on a tmp root: files per TAK-01, `take.json` last + rename (TAK-02), collision ids `-2`/`-3`
       against staged and final (TAK-04), `discard` removes staging and is idempotent
@@ -98,7 +98,9 @@ rows/totals/abandoned/broken), registered in `cli/app.py`; README "Collect your 
       missing → exit 1 with the pull hint; nothing left in `.staging` in every discard case
 - [ ] `list`: rows sorted, totals, abandoned staging and broken folders reported, empty root message
 - [ ] `vlts --help` probe still green; Full gate passes
-- [ ] **Checkpoint 2**: owner command sent to `vultus-master`
+- [ ] `--expression` limits the plan; `--video` replaces the camera (CLI test with a stand-in video)
+- [ ] Dry take: synthetic video of a sample portrait (scratchpad), `--expression happy`, scratch root; `list` output
+- [ ] **Checkpoint 2**: owner command + dry-take `list` output sent to `vultus-master`
 **Tests**: unit + integration · **Gate**: full · **Commit**: `feat(cli): vlts collect records tagged expression takes`
 
 ### T4: Split by take, coverage, collected dataset
@@ -156,11 +158,11 @@ classifier applies it (CRD-02); `CalibratedScorer`; `vlts calibrate` (`cli/compa
 `learning/application/evaluation.py`; `vlts collect study`; `vlts compare` (Markdown tables, guardrail flag).
 **Where**: as listed + `src/vultus/cli/{collect,compare}.py`, `tests/learning/test_use_cases.py`,
 `tests/test_cli_compare.py`, `tests/test_cli_collect.py`
-**Depends on**: T6 · **Requirement**: STU-01, STU-02, CMP-01..03
+**Depends on**: T6 · **Requirement**: STU-01, STU-02, CMP-01..04
 **Done when**:
 - [ ] Grouped evaluation: counts per group sum to the totals; empty group shown as `—`, never 0.0
 - [ ] `best_cell`: highest validation BA, ties → earlier grid cell (exact tie asserted)
-- [ ] `compare_table`: row order, Δ vs first row, `guardrail` at exactly −2 pp not flagged, −2.01 pp flagged (L-009)
+- [ ] `compare_table`: row order, Δ vs first row, `T`/`b` shown for calibrated rows, `guardrail` at exactly −2 pp not flagged, −2.01 pp flagged (L-009)
 - [ ] End-to-end with stand-in ONNX + tmp takes: both commands print the tables and the split
 - [ ] Full gate passes
 **Tests**: unit + integration · **Gate**: full · **Commit**: `feat(cli): crop study and before/after comparison on own takes`

@@ -17,7 +17,8 @@ and improves it in three steps — crop/alignment, calibration, fine-tune — ea
       condition tags; takes accumulate safely across sessions and days; `vlts collect list` shows what is missing.
 - [ ] A deterministic, seeded split **by take** whose test set covers every main condition.
 - [ ] A before/after table on the owner test takes and FER+ test — baseline → best crop → + calibration →
-      fine-tuned — with balanced accuracy, per-class recall and a per-condition breakdown.
+      fine-tuned → fine-tuned + recalibrated — with balanced accuracy, per-class recall, T and b of each
+      calibrated row, and a per-condition breakdown.
 - [ ] Owner-test balanced accuracy improves over baseline; FER+ test accuracy drops ≤ 2 pp (0.8738 → ≥ 0.8538),
       or the table says honestly that it did not.
 
@@ -101,6 +102,11 @@ the conditions I name, so that I can build my own labelled set over several sess
     naming it, before opening the camera; WHEN no tag is given THEN it SHALL warn that the split cannot
     cover conditions, and continue.
 11. **COL-06** WHEN YuNet is not pulled THEN exit 1 with the `vlts models pull` hint, nothing written.
+12. **COL-07** WHEN `--expression E` is given (repeatable) THEN the plan SHALL hold only those expressions, in
+    `tuple(Expression)` order (a short smoke or redo take); WHEN `--video PATH` is given THEN frames SHALL come
+    from that file instead of the camera (dry runs; `camera` is recorded as `null`, the file name in `source`).
+13. **COL-08** The cue for each expression SHALL show a one-line hint; the capture hint SHALL be "start subtle,
+    end strong" for every expression except neutral, whose hint is "relaxed face".
 
 **Independent Test**: fake frame source + fake detector through the use case and the real take writer in a
 tmp root: one complete take with the expected files; one aborted take leaves nothing.
@@ -203,7 +209,10 @@ know which conditions still need takes.
 1. **CMP-01** WHEN `vlts compare --model M1 --model M2 … --root R` runs THEN it SHALL print a Markdown table, one
    row per model in the given order, with owner-test balanced accuracy, accuracy, per-class recall (7) and FER+
    test accuracy, balanced accuracy and Δ accuracy vs the first row; each model is scored with its own card's
-   crop policy and calibration.
+   crop policy and calibration, and each calibrated row shows its `T` and `b` (7 values).
+4. **CMP-04** The reported experiment SHALL have five rows: v0.1.0 → best crop → + calibration → fine-tuned →
+   fine-tuned + recalibrated; the last row's calibration SHALL be fitted on the validation takes with the
+   fine-tuned model's own outputs — a calibration is never carried from one model to another.
 2. **CMP-02** It SHALL print a second table: owner-test balanced accuracy per tag (with / without) per model,
    and the split (take ids per role) and seed used.
 3. **CMP-03** WHEN a model's FER+ accuracy is more than 2 pp below the first row's THEN its row SHALL be
@@ -227,7 +236,7 @@ know which conditions still need takes.
 
 | Requirement ID | Story | Task | Status |
 | -------------- | ----- | ---- | ------ |
-| COL-01..06 | Record a take | T2, T3 | Pending |
+| COL-01..08 | Record a take | T2, T3 | Pending |
 | TAK-01..05 | Record a take | T1, T3 | Pending |
 | LST-01..05 | List | T3, T4 | Pending |
 | TSP-01..05 | Split | T4 | Pending |
@@ -236,9 +245,9 @@ know which conditions still need takes.
 | CAL-01..03 | Calibrate | T6 | Pending |
 | CRD-01..02 | Card v2 | T5, T6 | Pending |
 | FTN-01..03 | Fine-tune | T8 | Pending |
-| CMP-01..03 | Table | T7 | Pending |
+| CMP-01..04 | Table | T7 (+ experiments) | Pending |
 
-**Coverage:** 37 total, 37 mapped to tasks, 0 unmapped.
+**Coverage:** 40 total, 40 mapped to tasks, 0 unmapped.
 
 ---
 
