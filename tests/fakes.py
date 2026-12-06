@@ -98,12 +98,14 @@ class SequentialTracker:
 
 
 class ScriptedFaceDetector:
-    """Returns the faces scripted for each frame index; none for the others."""
+    """Returns the faces scripted for each frame index; none for the others. Counts its calls."""
 
     def __init__(self, by_frame: Mapping[int, Sequence[Face]]) -> None:
         self._by_frame = by_frame
+        self.calls = 0
 
     def detect(self, frame: Frame) -> Sequence[Face]:
+        self.calls += 1
         return self._by_frame.get(frame.index, ())
 
 
@@ -128,12 +130,14 @@ class ScriptedYuNetNet:
         self._rows = rows
         self.input_sizes: list[tuple[int, int]] = []
         self.shapes: list[tuple[int, ...]] = []
+        self.images: list[NDArray[np.uint8]] = []
 
     def setInputSize(self, input_size: tuple[int, int], /) -> None:  # noqa: N802 - OpenCV's method name
         self.input_sizes.append(input_size)
 
     def detect(self, image: NDArray[np.uint8], /) -> tuple[int, NDArray[np.float32] | None]:
         self.shapes.append(image.shape)
+        self.images.append(image.copy())
         return 1, None if self._rows is None else self._rows.astype(np.float32)
 
 

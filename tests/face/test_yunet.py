@@ -2,6 +2,7 @@
 
 import math
 
+import cv2
 import numpy as np
 import pytest
 from hypothesis import given
@@ -9,7 +10,15 @@ from hypothesis import strategies as st
 
 from tests.face.real_models import face_frame, model_file, uniform_frame
 from tests.fakes import ScriptedYuNetNet
-from vultus.face.adapters.yunet import YUNET, YuNetFaceDetector, decode_rows
+from vultus.face.adapters.yunet import (
+    NMS_THRESHOLD,
+    SCORE_THRESHOLD,
+    TOP_K,
+    YUNET,
+    YuNetFaceDetector,
+    decode_rows,
+    yunet_net,
+)
 from vultus.face.domain import DETECTION_MAX_SIDE, detection_size
 from vultus.shared.domain import BoundingBox, Frame
 
@@ -121,6 +130,27 @@ def test_a_720p_frame_is_detected_at_640_by_360_and_mapped_back() -> None:
     np.testing.assert_array_equal(face.keypoints[2], [240, 160])
 
 
+def test_the_detector_sees_the_frame_shrunk_with_inter_area() -> None:
+    image = np.random.default_rng(3).integers(0, 256, (720, 1280, 3), dtype=np.uint8)
+    net = ScriptedYuNetNet(None)
+
+    YuNetFaceDetector(net).detect(Frame(0, 0.0, image))
+
+    np.testing.assert_array_equal(net.images[0], cv2.resize(image, (640, 360), interpolation=cv2.INTER_AREA))
+
+
+def test_a_frame_whose_axes_shrink_unevenly_maps_each_axis_by_its_own_factor() -> None:
+    net = ScriptedYuNetNet(rows(ROW_640))
+
+    (face,) = YuNetFaceDetector(net).detect(frame(1000, 333))  # detected at 640 x 213
+
+    assert net.shapes == [(213, 640, 3)]
+    x_factor, y_factor = 1000 / 640, 333 / 213
+    assert (face.box.x1, face.box.x2) == pytest.approx((100 * x_factor, 140 * x_factor))
+    assert (face.box.y1, face.box.y2) == pytest.approx((50 * y_factor, 110 * y_factor))
+    np.testing.assert_allclose(face.keypoints[0], [110 * x_factor, 70 * y_factor], rtol=1e-6)
+
+
 def test_a_small_frame_is_detected_as_is() -> None:
     net = ScriptedYuNetNet(rows(ROW_640))
 
@@ -153,6 +183,10 @@ def test_the_input_size_is_set_per_size_change_not_per_frame() -> None:
     assert net.input_sizes == [(640, 360), (320, 240), (640, 360)]
 
 
+def test_the_thresholds_are_the_opencv_zoo_defaults() -> None:
+    assert (SCORE_THRESHOLD, NMS_THRESHOLD, TOP_K) == (0.9, 0.3, 5000)
+
+
 # Model asset (MDL-01) -------------------------------------------------------------------------------
 
 
@@ -168,6 +202,15 @@ def test_the_yunet_asset_is_pinned_to_the_opencv_zoo_file() -> None:
 
 
 # Real model (heavy) ---------------------------------------------------------------------------------
+
+
+@pytest.mark.heavy
+def test_real_yunet_is_built_with_score_0_9_nms_0_3_and_top_k_5000() -> None:
+    net = yunet_net(model_file(YUNET))
+
+    assert net.getScoreThreshold() == pytest.approx(0.9)
+    assert net.getNMSThreshold() == pytest.approx(0.3)
+    assert net.getTopK() == 5000
 
 
 @pytest.mark.heavy

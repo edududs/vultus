@@ -100,3 +100,13 @@ def test_dropped_faces_add_up_across_frames() -> None:
     stage.attach(frame(1), (LEFT,))
 
     assert stage.dropped_faces == 3
+
+
+def test_faces_are_detected_once_per_frame_whatever_the_number_of_people() -> None:
+    detector = ScriptedFaceDetector({0: [LEFT_FACE, RIGHT_FACE]})
+    stage = FaceStage(detector, FixedFaceLandmarker(POINTS))
+
+    stage.attach(frame(0), (LEFT, RIGHT))
+    stage.attach(frame(1), ())
+
+    assert detector.calls == 2

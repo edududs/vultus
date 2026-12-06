@@ -146,6 +146,20 @@ def test_a_fit_centred_off_the_face_gives_none() -> None:
     assert CroppingFaceLandmarker(ScriptedFitter(off_face)).landmarks(frame(), FACE) is None
 
 
+@pytest.mark.parametrize(
+    ("width", "height", "fitted"),
+    [(8, 8, True), (7, 8, False), (8, 7, False)],
+)
+def test_a_crop_is_fitted_from_eight_pixels_a_side(width: int, height: int, fitted: bool) -> None:  # noqa: FBT001
+    fitter = ScriptedFitter(np.array([[0.5, 0.5]], dtype=np.float32))
+    whole = Face(BoundingBox(0, 0, width, height), 0.9, np.zeros((5, 2), dtype=np.float32))
+
+    result = CroppingFaceLandmarker(fitter).landmarks(frame(width, height), whole)
+
+    assert (result is not None) is fitted
+    assert len(fitter.crops) == int(fitted)
+
+
 def test_a_tiny_crop_is_never_fitted() -> None:
     fitter = ScriptedFitter(CENTRED)
     tiny = Face(BoundingBox(1, 1, 4, 4), 0.9, np.zeros((5, 2), dtype=np.float32))
@@ -186,6 +200,18 @@ def test_importing_the_landmarker_module_does_not_import_mediapipe() -> None:
 
 
 # Real model (heavy) ---------------------------------------------------------------------------------
+
+
+@pytest.mark.heavy
+def test_real_landmarker_fits_one_face_per_still_crop() -> None:
+    from mediapipe.tasks.python import vision  # noqa: PLC0415 - MediaPipe only in heavy tests
+
+    from vultus.face.adapters.mediapipe_fitter import landmarker_options  # noqa: PLC0415
+
+    options = landmarker_options(model_file(FACE_LANDMARKER))
+
+    assert options.num_faces == 1
+    assert options.running_mode is vision.RunningMode.IMAGE
 
 
 @pytest.mark.heavy

@@ -9,6 +9,8 @@ class RunningMode(Enum):
     IMAGE = "IMAGE"
 
 class FaceLandmarkerOptions:
+    running_mode: RunningMode
+    num_faces: int
     def __init__(
         self,
         base_options: BaseOptions,

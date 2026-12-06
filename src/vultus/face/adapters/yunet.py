@@ -82,7 +82,7 @@ class YuNetFaceDetector:
         top_k: int = TOP_K,
     ) -> Self:
         """The detector on the model file at `path` (resolved and verified by the caller, MDL-03)."""
-        return cls(cv2.FaceDetectorYN.create(str(path), "", (1, 1), score_threshold, nms_threshold, top_k))
+        return cls(yunet_net(path, score_threshold=score_threshold, nms_threshold=nms_threshold, top_k=top_k))
 
     def detect(self, frame: Frame) -> Sequence[Face]:
         size = detection_size(frame.width, frame.height, self._max_side)
@@ -95,6 +95,17 @@ class YuNetFaceDetector:
         return decode_rows(
             _rows(raw), frame.width / size[0], frame.height / size[1], frame.width, frame.height
         )
+
+
+def yunet_net(
+    path: Path,
+    *,
+    score_threshold: float = SCORE_THRESHOLD,
+    nms_threshold: float = NMS_THRESHOLD,
+    top_k: int = TOP_K,
+) -> cv2.FaceDetectorYN:
+    """OpenCV's YuNet on the model at `path`; the input size is set per frame size by the detector."""
+    return cv2.FaceDetectorYN.create(str(path), "", (1, 1), score_threshold, nms_threshold, top_k)
 
 
 def _rows(raw: object) -> NDArray[np.float32]:
