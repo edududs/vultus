@@ -62,7 +62,7 @@
 - **Status**: active
 
 ### AD-008
-- **Decision**: Expression data: FER2013 images (HF `AutumnQiu/fer2013`) + Microsoft FER+ labels for training; synthetic FFER (CC BY 4.0) as a domain-shift experiment; own webcam set (`collect`) as real-world eval/fine-tune: tagged takes under the main checkout's `data/collect`, split **by take** with tag coverage (deterministic, seeded); owner test takes are never used for training, calibration or selection (R4). No image is redistributed.
+- **Decision**: Expression data: FER2013 images (HF `AutumnQiu/fer2013`) + Microsoft FER+ labels for training; synthetic FFER (CC BY 4.0) as a domain-shift experiment; own webcam set (`collect`) as real-world eval/fine-tune: tagged takes under the main checkout's `data/collect`, split **by take only** (never by frame) with max-cover tag coverage, deterministic and seeded; owner test takes are never read by training, calibration or selection (R4). No image is redistributed.
 - **Reason**: Only legitimately obtainable, scriptable sources; request-only datasets are out.
 - **Trade-off**: 48×48 grayscale, noisy in-the-wild data.
 - **Scope**: `learning`
@@ -94,21 +94,29 @@
 - **Status**: active
 
 ### AD-012
-- **Decision**: Cross-context data conventions: (1) value objects take ownership of the ndarrays passed to them — no copy, no `setflags`; callers must not mutate them afterwards; (2) `tuple(Expression)` declaration order (FER2013 order) is the canonical class index for scores, datasets and exported models; (3) every exported model ships a **model card JSON** (type in `learning.domain`) that is the preprocessing contract its inference adapter obeys (input shape/colour/range, crop policy incl. alignment, class order, calibration `T`/`b`; schema `vultus.expression-model-card/2`, `/1` still read — R4); (4) the JSONL timeline schema is versioned (`vultus.events/1`); any key or meaning change bumps it.
+- **Decision**: Cross-context data conventions: (1) value objects take ownership of the ndarrays passed to them — no copy, no `setflags`; callers must not mutate them afterwards; (2) `tuple(Expression)` declaration order (FER2013 order) is the canonical class index for scores, datasets and exported models; (3) every exported model ships a **model card JSON** (type in `learning.domain`) that is the preprocessing contract its inference adapter obeys (input shape/colour/range, crop policy incl. `face_crop.alignment` `none`|`eye-line`, class order, `calibration` `null`|`{temperature, bias[7], fitted_on, samples}`; schema `vultus.expression-model-card/2`, `/1` still read, any other refused — R4); (4) the JSONL timeline schema is versioned (`vultus.events/1`); any key or meaning change bumps it.
 - **Reason**: NFR-03 buffer reuse without per-frame copies; M5 (training/export) and M6 (inference) must agree without a mapping table.
 - **Trade-off**: Immutability of arrays is a convention, not enforced.
 - **Scope**: all `domain/` types holding arrays; `face`, `learning`, `output`
 - **Date**: 2026-12-05
 - **Status**: active
 
+### AD-013
+- **Decision**: (1) A calibration belongs to one model: fitted on that model's own outputs on the validation takes (temperature on class-balanced NLL with b = 0, then per-class bias), stored in its card, never carried to another model. (2) The face crop square (`pixel_square`) rounds halves up (1e-6 tie tolerance), so a whole-pixel box shift moves the crop alike; changes v0.1.0's crop by at most 1 px on exact ties. (3) The default crop stays 1.25× unaligned for `ferplus-cnn`; R4 models carry their own crop in their card (1.0× unaligned won the study on session A).
+- **Reason**: R4 — calibrating v0.1.0 alone failed the FER+ guardrail (−7.08 pp) and recalibrating the fine-tuned model overfit 2 validation takes (owner-test BA −3.6 pp); the card is the only contract between training and inference.
+- **Trade-off**: Recalibration needs validation takes of its own; tighter crops than 1.0× are unexplored.
+- **Scope**: `face`, `learning`
+- **Date**: 2026-12-06
+- **Status**: active
+
 ## Handoff
 
-- **Feature**: **v0.1.0 tagged** (MVP, main @ d98b5ba)
-- **Phase / Task**: R4 (owner chose: collect + crop/alignment + calibration + fine-tune) — lane `r4-expression` (`../vultus-r4`)
-- **Completed**: M0–M6. Owner live run (webcam, 10.7 min, 14 256 frames): 22.2 FPS mean (median frame 43 ms, p95 64 ms); one stable track ID throughout; face + expression in 95 % of frames; readings neutral 62 % / happy 26 % / surprise, angry, sad 3–5 % / fear, disgust never — owner: "happy" is good, others need exaggerated faces, "sad" hard to reproduce
-- **In-progress**: none in this session
-- **Next step**: R4 checkpoints; relay the recording protocol to the owner; then R1 (perf)
+- **Feature**: **R4 merged** (own expression data: `vlts collect`/`collect list`/`collect study`/`calibrate`/`compare`, `train --collected`); v0.1.0 tag unchanged
+- **Phase / Task**: R4 done — next R1 (performance)
+- **Completed**: M0–M6, R4. Session A (9 day takes, 2352 faces; test = far/no-glasses + near/glasses/other-angle): owner-test balanced accuracy v0.1.0 0.414 → best crop (1.0×) 0.484 → +calibration 0.590 (FER+ −7.08 pp, guardrail FAILED) → **fine-tuned `r4-ft` 0.860 (FER+ +1.02 pp)** → fine-tuned+recalibrated 0.824. Recommended local model: `models/expression/r4-ft.onnx` (uncalibrated; personal, never published). Other-angle take costs r4-ft ~11 pp (domain shift)
+- **In-progress**: none
+- **Next step**: R1 (perf); owner may record session B (lamp, farther than 2 m) to measure light and small faces
 - **Blockers**: none
-- **Deferred**: iou clamp is dead code (kept as guard); `vlts doctor` camera probe prints an OpenCV `[WARN] can't capture by index` on stderr (cosmetic); DPI scaling ≠ 100 % untested (documented in M1)
+- **Deferred**: `compare`/`study` print cp1252 when stdout is redirected on Windows (needs UTF-8 stdout in `cli`); study grid below 1.0×; face counts beside per-group BA; iou clamp is dead code (kept as guard); `vlts doctor` camera probe prints an OpenCV `[WARN] can't capture by index` on stderr (cosmetic); DPI scaling ≠ 100 % untested (documented in M1)
 - **Uncommitted files**: none
 - **Branch**: main
