@@ -20,3 +20,22 @@ def is_finite_non_negative(value: float) -> bool:
 def as_array(value: object) -> NDArray[np.generic] | None:
     """`value` as a typed ndarray, or `None` when it is not one. Never copies."""
     return cast("NDArray[np.generic]", value) if isinstance(value, np.ndarray) else None
+
+
+def finite_float32(value: object) -> NDArray[np.float32] | None:
+    """`value` as a float32 ndarray whose every element is finite, or `None`. Never copies."""
+    array = as_array(value)
+    if array is None or array.dtype != np.float32 or not np.isfinite(array).all():
+        return None
+    return array.astype(np.float32, copy=False)
+
+
+_COORDINATES = 2  # x, y in pixels
+
+
+def point_count(value: object) -> int | None:
+    """How many `(x, y)` rows a finite float32 `N x 2` array holds, or `None` when it is not one."""
+    array = finite_float32(value)
+    if array is None or array.ndim != _COORDINATES or array.shape[1] != _COORDINATES:
+        return None
+    return array.shape[0]

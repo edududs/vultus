@@ -1,9 +1,11 @@
 import math
 from enum import StrEnum
 
+import numpy as np
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from hypothesis.extra.numpy import arrays
 
 from vultus.shared.domain import (
     BoundingBox,
@@ -87,3 +89,43 @@ def test_scene_rejects_a_negative_or_non_finite_timestamp(timestamp: float) -> N
 def test_scene_rejects_two_people_with_the_same_track_id() -> None:
     with pytest.raises(InvalidValueError):
         SceneAnalysis(0, 0.0, (person(1), person(2), person(1)))
+
+
+# FaceObservation.landmarks (SCN-01) --------------------------------------------------------------
+
+pixels = st.floats(min_value=-1e4, max_value=1e4, width=32)
+
+
+def test_face_observation_has_no_landmarks_by_default() -> None:
+    assert FaceObservation(BOX, None).landmarks is None
+
+
+@given(st.integers(min_value=1, max_value=500).flatmap(lambda n: arrays(np.float32, (n, 2), elements=pixels)))
+def test_face_observation_owns_finite_float32_n_by_two_landmarks_without_copying(points: np.ndarray) -> None:
+    assert FaceObservation(BOX, None, points).landmarks is points
+
+
+@pytest.mark.parametrize(
+    "points",
+    [
+        np.zeros((0, 2), dtype=np.float32),  # no point
+        np.zeros((478, 2), dtype=np.float64),  # wrong dtype
+        np.zeros((478, 3), dtype=np.float32),  # not two coordinates
+        np.zeros(478, dtype=np.float32),  # flat
+        np.array([[0, math.nan]], dtype=np.float32),  # non-finite
+        [[0.0, 0.0]],  # not an array
+    ],
+)
+def test_face_observation_rejects_landmarks_that_are_not_finite_float32_n_by_two(points: np.ndarray) -> None:
+    with pytest.raises(InvalidValueError):
+        FaceObservation(BOX, None, points)
+
+
+def test_face_observations_differing_only_in_landmarks_are_equal() -> None:
+    reading = ExpressionReading(Expression.HAPPY, 0.5)
+    with_points = FaceObservation(BOX, reading, np.ones((478, 2), dtype=np.float32))
+    without = FaceObservation(BOX, reading)
+
+    assert with_points == without
+    assert hash(with_points) == hash(without)
+    assert with_points != FaceObservation(BoundingBox(1, 1, 5, 5), reading)

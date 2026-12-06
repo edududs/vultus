@@ -9,16 +9,22 @@
 Corroborated across multiple features. Safe to apply as guidance.
 
 ### L-001 — When the spec gives a worked example (a size, a limit), drive the real adapter call site with an input that triggers it; testing only the pure helper leaves the wiring unpinned.
-- signal: `surviving_mutant` · recurrence: 2 feature(s) · scope: `adapters` · harmful: 0
-- features: m1-capture, m2-person-detection
-- evidence: Q14 window.py:81 (adapters) (+1 more)
-- last seen: 2026-12-06T00:25:58Z
+- signal: `surviving_mutant` · recurrence: 3 feature(s) · scope: `adapters` · harmful: 0
+- features: m1-capture, m2-person-detection, m4-face
+- evidence: Q14 window.py:81 (adapters) (+2 more)
+- last seen: 2026-12-06T00:41:58Z
 
 ### L-002 — Extract option-to-behaviour decisions in the CLI composition root into pure, injectable functions and test them, plus one end-to-end wiring test.
 - signal: `surviving_mutant` · recurrence: 2 feature(s) · scope: `cli` · harmful: 0
 - features: m1-capture, m2-person-detection
 - evidence: M1 validation P01-P06 (cli) (+1 more)
 - last seen: 2026-12-06T00:07:58Z
+
+### L-009 — Test a threshold at its exact boundary value, not only just below it.
+- signal: `surviving_mutant` · recurrence: 2 feature(s) · scope: `domain` · harmful: 0
+- features: m2-person-detection, m4-face
+- evidence: M07 tracking/domain/postprocess.py:34 (DET-03) (domain) (+1 more)
+- last seen: 2026-12-06T00:41:59Z
 
 ## Candidates (under observation — do NOT load as guidance yet)
 
@@ -60,11 +66,23 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: M11 shared/adapters/onnx_runtime.py:99 (GPU-03) (adapters)
 - last seen: 2026-12-06T00:07:59Z
 
-### L-009 — Test a threshold at its exact boundary value, not only just below it.
-- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `domain` · harmful: 0
-- features: m2-person-detection
-- evidence: M07 tracking/domain/postprocess.py:34 (DET-03) (domain)
-- last seen: 2026-12-06T00:07:59Z
+### L-010 — Pin every vendor setting the spec names (thresholds, options) by reading it back from the built object or a pure options builder; end-to-end behaviour on one sample rarely discriminates it.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `adapters` · harmful: 0
+- features: m4-face
+- evidence: M12 yunet.py:26, M20 mediapipe_fitter.py:18 (FDT-01, LMK-01) (adapters)
+- last seen: 2026-12-06T00:41:59Z
+
+### L-011 — Choose a test input on which the correct and the plausible wrong implementation give different results, and assert that difference once as a guard.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `tests` · harmful: 0
+- features: m4-face
+- evidence: M10 yunet.py:90 vs test_yunet.py:133-139 (iteration 2) (tests)
+- last seen: 2026-12-06T00:42:00Z
+
+### L-012 — Keep each spec-named setting in one place on the production path; a second copy of a default in a wrapper is unpinned by tests of the first.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `adapters` · harmful: 0
+- features: m4-face
+- evidence: N01 yunet.py:76-85 (iteration 2) (adapters)
+- last seen: 2026-12-06T00:42:01Z
 
 ## Quarantined (failed when applied — ignore)
 

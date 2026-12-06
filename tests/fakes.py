@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
+from numpy.typing import NDArray
 
 from vultus.face.domain import ExpressionPrediction, Face, FaceLandmarks
 from vultus.learning.application.ports import LabelledDataset
@@ -108,24 +109,64 @@ class RecordingTracker:
 
 
 class ScriptedFaceDetector:
-    """Returns the faces scripted for each frame index; none for the others."""
+    """Returns the faces scripted for each frame index; none for the others. Counts its calls."""
 
     def __init__(self, by_frame: Mapping[int, Sequence[Face]]) -> None:
         self._by_frame = by_frame
+        self.calls = 0
 
     def detect(self, frame: Frame) -> Sequence[Face]:
+        self.calls += 1
         return self._by_frame.get(frame.index, ())
 
 
 class FixedFaceLandmarker:
-    """Returns the same landmarks (or `None`) for every face."""
+    """Returns the same landmarks (or `None`) for every face; remembers the faces it was asked about."""
 
     def __init__(self, landmarks: FaceLandmarks | None) -> None:
         self._landmarks = landmarks
+        self.faces: list[Face] = []
 
     def landmarks(self, frame: Frame, face: Face) -> FaceLandmarks | None:
-        del frame, face
+        del frame
+        self.faces.append(face)
         return self._landmarks
+
+
+class ScriptedYuNetNet:
+    """Stands in for `cv2.FaceDetectorYN`: returns the same raw rows (or `None`) for every image and remembers
+    every input size set and every image shape it was given."""
+
+    def __init__(self, rows: np.ndarray | None) -> None:
+        self._rows = rows
+        self.input_sizes: list[tuple[int, int]] = []
+        self.shapes: list[tuple[int, ...]] = []
+        self.images: list[NDArray[np.uint8]] = []
+
+    def setInputSize(self, input_size: tuple[int, int], /) -> None:  # noqa: N802 - OpenCV's method name
+        self.input_sizes.append(input_size)
+
+    def detect(self, image: NDArray[np.uint8], /) -> tuple[int, NDArray[np.float32] | None]:
+        self.shapes.append(image.shape)
+        self.images.append(image.copy())
+        return 1, None if self._rows is None else self._rows.astype(np.float32)
+
+
+class ScriptedFitter:
+    """Stands in for MediaPipe: fits the same normalised points (or nothing) to every crop; remembers each RGB
+    crop it was given and how often it was closed."""
+
+    def __init__(self, normalised: NDArray[np.float32] | None) -> None:
+        self._normalised = normalised
+        self.crops: list[NDArray[np.uint8]] = []
+        self.closes = 0
+
+    def fit(self, rgb: NDArray[np.uint8], /) -> NDArray[np.float32] | None:
+        self.crops.append(rgb.copy())
+        return self._normalised
+
+    def close(self) -> None:
+        self.closes += 1
 
 
 class ConstantExpressionClassifier:

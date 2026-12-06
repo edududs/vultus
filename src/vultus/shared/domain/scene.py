@@ -1,6 +1,9 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from .checks import is_finite_non_negative
+import numpy as np
+from numpy.typing import NDArray
+
+from .checks import is_finite_non_negative, point_count
 from .errors import InvalidValueError
 from .expression import ExpressionReading
 from .geometry import BoundingBox
@@ -8,10 +11,23 @@ from .geometry import BoundingBox
 
 @dataclass(frozen=True, slots=True)
 class FaceObservation:
-    """A person's face, and the expression read on it when there is one."""
+    """A person's face, the expression read on it when there is one, and its landmarks when they were fitted.
+
+    `landmarks` is float32 `N x 2` in frame pixels, owned (AD-012). It is bulk data, not identity: it takes no
+    part in `==` or `hash`.
+    """
 
     box: BoundingBox
     expression: ExpressionReading | None
+    landmarks: NDArray[np.float32] | None = field(default=None, compare=False)
+
+    def __post_init__(self) -> None:
+        if self.landmarks is None:
+            return
+        count = point_count(self.landmarks)
+        if count is None or count < 1:
+            msg = "landmarks must be None or a finite float32 array of shape N x 2 with N >= 1"
+            raise InvalidValueError(msg)
 
 
 @dataclass(frozen=True, slots=True)
