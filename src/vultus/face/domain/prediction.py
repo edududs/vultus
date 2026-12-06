@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from vultus.shared.domain import Expression, InvalidValueError, finite_float32
+from vultus.shared.domain import Expression, ExpressionReading, InvalidValueError, finite_float32
 
 _CLASSES = tuple(Expression)
 _SUM_TOLERANCE = 1e-3
@@ -41,3 +41,7 @@ class ExpressionPrediction:
     def confidence(self) -> float:
         """The score of `top`."""
         return float(self.scores.max())
+
+    def reading(self) -> ExpressionReading:
+        """The expression shown and how confident the reading is: `top` and its score (XPR-07)."""
+        return ExpressionReading(self.top, self.confidence)

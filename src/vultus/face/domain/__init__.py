@@ -13,14 +13,17 @@ from .geometry import (
     to_frame,
 )
 from .prediction import ExpressionPrediction
+from .smoothing import EXPRESSION_HALF_LIFE, ExpressionSmoother
 
 __all__ = [
     "DETECTION_MAX_SIDE",
+    "EXPRESSION_HALF_LIFE",
     "HEAD_ANCHOR",
     "LANDMARK_CROP_SCALE",
     "MIN_CROP_SIDE",
     "CropRegion",
     "ExpressionPrediction",
+    "ExpressionSmoother",
     "Face",
     "FaceAssignment",
     "FaceLandmarks",
