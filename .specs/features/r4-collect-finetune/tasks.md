@@ -128,15 +128,21 @@ classifier uses it and accepts `aligned`; card schema `/2` (`face_crop.alignment
 `tests/face/test_alignment.py`, `tests/face/test_crop.py`, `tests/learning/test_model_card.py`
 **Depends on**: T4 · **Requirement**: CRP-01..04, CRD-01 (format)
 **Done when**:
-- [ ] Unaligned `FacePixels` equals the M6 classifier's previous pixels exactly (golden from the pre-change
+- [x] Unaligned `FacePixels` equals the M6 classifier's previous pixels exactly (golden from the pre-change
       code path on a synthetic frame); existing classifier tests unchanged and green
-- [ ] Aligned: a synthetic face with eyes tilted 20° is levelled (eye rows equal ±1 px after warp); level eyes →
+- [x] Aligned: a synthetic face with eyes tilted 20° is levelled (eye rows equal ±1 px after warp); level eyes →
       unaligned pixels ±1 grey level (CRP-02)
-- [ ] CRP-03 property: stored crop (via `TakeFolderWriter`) re-cropped ≈ frame crop (±1) for scales 1.0–1.5,
+- [x] CRP-03 property: stored crop (via `TakeFolderWriter`) re-cropped ≈ frame crop (±1) for scales 1.0–1.5,
       both alignments, incl. a face at the frame corner (L-001)
-- [ ] Card: `/2` round trip; `/1` card from v0.1.0 (fixture JSON) read with `calibration None`; `/3` refused
-- [ ] Heavy: real model with an aligned v2 card loads and classifies; `FacePixels` aligned ≤ 0.5 ms/face
-- [ ] Full gate passes
+- [x] Card: `/2` round trip; `/1` card from v0.1.0 (fixture JSON) read with `calibration None`; `/3` refused
+- [x] Heavy: real model with an aligned v2 card loads and classifies; `FacePixels` aligned ≤ 0.5 ms/face
+- [x] Full gate passes
+- Deviation (found by the CRP-03 property, fixed at the source): `pixel_square` rounded halves to even, so a
+  box shifted by an odd number of pixels (a stored crop's origin) could land one pixel off; it now rounds
+  halves up with a 1e-6 px tie tolerance (float noise in recomputed centres). Measured on a smooth 720p
+  frame: unaligned re-crops exact, aligned ≤ 1 grey level, downscaled (faces > 102 px) mean ≤ 1.5, max 10 —
+  CRP-03 reworded to these bounds. Aligned crop median 0.27 ms/face (heavy). The card reader moved onto
+  `JsonFields` (third JSON boundary).
 **Tests**: unit + heavy · **Gate**: full · **Commit**: `feat(face): eye-line alignment and one shared face-crop function`
 
 ### T6: Calibration

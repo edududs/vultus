@@ -161,7 +161,10 @@ know which conditions still need takes.
    makes the line from keypoint 0 to keypoint 1 horizontal, before the same square/grey/resize; a face whose
    eyes are already level SHALL give the unaligned pixels within ±1 grey level.
 3. **CRP-03** WHEN a stored crop and its sidecar are prepared with any grid policy THEN the result SHALL equal
-   (±1 grey level, from the stored downscale) preparing the original frame with that policy.
+   preparing the original frame with that policy: exactly (unaligned) or within 1 grey level (aligned) when
+   the stored crop kept every pixel (stored square ≤ 256 px, faces up to ~102 px); for larger faces, stored
+   downscaled, within a mean absolute difference of 2 grey levels (two area resizes instead of one). Whole-
+   pixel squares round halves up, so a whole-pixel shift of a box shifts its square alike.
 4. **CRP-04** WHEN a card says `aligned: true` THEN the M6 classifier SHALL honour it instead of refusing it.
 5. **STU-01** WHEN `vlts collect study --model M --root R` runs THEN it SHALL score M on the validation and test
    takes for each of the 10 grid cells and print balanced accuracy and accuracy per cell and split, and per

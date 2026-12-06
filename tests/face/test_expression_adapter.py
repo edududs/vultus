@@ -3,6 +3,7 @@ refuses a card it cannot honour."""
 
 import inspect
 import json
+import math
 from pathlib import Path
 from typing import cast
 
@@ -43,8 +44,8 @@ def expected_crop(frame: Frame, face: Face, side: int = 48) -> np.ndarray:
     """XPR-02 built independently: OpenCV's replicate border around the frame, the card's square, BT.601 grey,
     area resize."""
     box = FaceCropPolicy(scale=1.25).crop_box(face.box)
-    size = max(1, round(box.width))
-    x, y = round(box.center[0] - size / 2), round(box.center[1] - size / 2)
+    size = max(1, math.floor(box.width + 0.5))  # nearest whole pixel, halves up (CRP-03)
+    x, y = math.floor(box.center[0] - size / 2 + 0.5), math.floor(box.center[1] - size / 2 + 0.5)
     pad = 200
     bordered = cv2.copyMakeBorder(frame.image, pad, pad, pad, pad, cv2.BORDER_REPLICATE)
     square = bordered[pad + y : pad + y + size, pad + x : pad + x + size]
@@ -166,9 +167,9 @@ def flip_last_digit(data: dict[str, object]) -> None:
 
 BROKEN_CARDS: dict[str, tuple[CardEdit, str]] = {
     "classes": (lambda d: d.update(classes=[e.value for e in reversed(Expression)]), "classes must be"),
-    "schema": (lambda d: d.update(schema="vultus.expression-model-card/2"), "unknown card schema"),
+    "schema": (lambda d: d.update(schema="vultus.expression-model-card/3"), "unknown card schema"),
     "sha256": (flip_last_digit, "it is for a model with sha256"),
-    "aligned": (lambda d: section(d, "face_crop").update(aligned=True), "aligned faces"),
+    "alignment": (lambda d: section(d, "face_crop").update(alignment="by-nose"), "'by-nose'"),
     "border": (lambda d: section(d, "face_crop").update(border="constant"), "border 'constant'"),
     "grey": (lambda d: section(d, "input").update(grey_conversion="BT.709"), "grey conversion 'BT.709'"),
     "resize": (lambda d: section(d, "input").update(resize="cv2.INTER_LINEAR"), "resize 'cv2.INTER_LINEAR'"),

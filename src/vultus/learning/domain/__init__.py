@@ -32,7 +32,9 @@ from .guidance import (
 from .json_fields import JsonFields
 from .metrics import ConfusionMatrix
 from .model_card import (
+    ALIGNMENTS,
     CARD_SCHEMA,
+    CARD_SCHEMA_V1,
     CLASS_NAMES,
     CardMetrics,
     ExpressionModelCard,
@@ -58,7 +60,9 @@ from .take_split import (
 from .training import EpochReport, TrainingConfig, TrainingSummary, is_better
 
 __all__ = [
+    "ALIGNMENTS",
     "CARD_SCHEMA",
+    "CARD_SCHEMA_V1",
     "CLASS_COUNT",
     "CLASS_NAMES",
     "CUE_HINTS",

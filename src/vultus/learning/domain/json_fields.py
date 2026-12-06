@@ -29,6 +29,9 @@ class JsonFields:
             raise _refuse(msg)
         return self._data[key]
 
+    def keys(self) -> tuple[str, ...]:
+        return tuple(self._data)
+
     def section(self, key: str) -> "JsonFields":
         return JsonFields(self.value(key), f"{self._label}.{key}")
 
