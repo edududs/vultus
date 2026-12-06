@@ -42,7 +42,7 @@ Code, UI and docs say "expression", never "emotion" or "sentiment".
 | NFR-01 | **Performance**: target 30 FPS, floor 20 FPS sustained, 720p, ≤3 people, RTX 4050. Short dips to 15 FPS tolerated under heavy scenes. Frame budget 33 ms. |
 | NFR-02 | **Latency**: always process the most recent frame; no unbounded queues; stale frames are dropped, never buffered. |
 | NFR-03 | **Memory**: VRAM ≤ 4 GB at inference; no per-frame reallocation of large buffers in the hot path. |
-| NFR-04 | **Privacy**: no face crop or frame is written to disk unless the user runs a command whose purpose is to write one (`--record`, `collect`). |
+| NFR-04 | **Privacy**: no face crop, frame or re-identification embedding is written to disk unless the user runs a command or option whose purpose is to write one (`--record`, `collect`, the re-ID gallery — AD-014). |
 | NFR-05 | **Quality gate**: ruff `ALL`, pyright strict, coverage ≥ 87 % (hardware adapters excluded), no `Any`. |
 | NFR-06 | **Licensing**: runtime dependencies permissive only (MIT / BSD / Apache). No AGPL/GPL. Datasets and trained weights are never committed. |
 | NFR-07 | **Reproducibility**: models pinned by URL + SHA-256; training is seeded; goldens are synthetic and generated in-repo. |
