@@ -113,8 +113,8 @@ BYT-06, ARC-05, ARC-06
 
 **Done when**:
 
-- [ ] KAL-01: predict by `dt > 0` → `P' − P` PSD (eigvalsh ≥ −1e-9) with larger trace; `dt = 0` → identical;
-      `dt < 0` → `InvalidValueError`.
+- [x] KAL-01: predict by `dt > 0` → larger trace, no smaller variance (spec amended: not PSD); `dt = 0` →
+      identical; `dt < 0` → `InvalidValueError`.
 - [ ] KAL-02: update → `P − P'` PSD, smaller trace, `P'` symmetric.
 - [ ] KAL-03: 60 updates of one static box → mean box within 1e-3 px, |velocity| < 1e-3.
 - [ ] KAL-04: constant-velocity box measured each step → prediction error < 0.5 px after 30 steps.

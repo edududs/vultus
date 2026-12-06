@@ -115,8 +115,10 @@ so that a moving person's next box is predicted for association.
 
 **Acceptance Criteria**:
 
-1. **KAL-01** WHEN a state is predicted forward by `dt > 0` THEN its covariance SHALL grow (the difference is
-   positive semidefinite with a positive trace); by `dt = 0` it SHALL be unchanged.
+1. **KAL-01** WHEN a state the tracker can hold is predicted forward by `dt > 0` THEN its covariance SHALL grow:
+   a strictly larger trace and no variance (diagonal entry) smaller; by `dt = 0` it SHALL be unchanged.
+   _Amended at T3: `P_pred − P` is not positive semidefinite for a constant-velocity filter (the position/velocity
+   cross term makes it indefinite), so the original PSD wording was a false property._
 2. **KAL-02** WHEN a state is updated with a measurement THEN its covariance SHALL shrink (positive semidefinite
    difference, smaller trace) and stay symmetric.
 3. **KAL-03** WHEN a static box is measured repeatedly THEN the state SHALL converge to it with velocity → 0.
