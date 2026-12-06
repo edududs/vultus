@@ -136,3 +136,18 @@ def missing(metas: Sequence[TakeMeta]) -> list[str]:
         if meta.count(expression) < MIN_FACES_PER_EXPRESSION
     ]
     return lacking
+
+
+MAX_OWN_SHARE = 0.9
+
+
+def repeat_factor(share: float, public: int, own: int) -> int:
+    """How many times the owner's faces are repeated so they make about `share` of the training set (FTN-01):
+    `max(1, round(share * public / ((1 - share) * own)))`, `share` in (0, 0.9]."""
+    if not 0.0 < share <= MAX_OWN_SHARE:
+        msg = f"the owner's share must be in (0, {MAX_OWN_SHARE}], got {share}"
+        raise InvalidValueError(msg)
+    if public < 0 or own < 1:
+        msg = f"need >= 1 own face and >= 0 public ones, got {own} and {public}"
+        raise InvalidValueError(msg)
+    return max(1, round(share * public / ((1.0 - share) * own)))

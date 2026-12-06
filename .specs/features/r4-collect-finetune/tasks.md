@@ -189,12 +189,15 @@ dataset string; README section on fine-tuning and the results table placeholder.
 `tests/test_cli_learning.py`, `tests/learning/test_datasets.py`
 **Depends on**: T7 · **Requirement**: FTN-01..03
 **Done when**:
-- [ ] `repeat_factor` at the worked example (share 0.2, 25 000 FER+, 2 000 own → k = 3) and at its floor (k ≥ 1)
-- [ ] `training_job` with a recording dataset: owner test takes never read (L-003 identity of what is read);
+- [x] `repeat_factor` at the worked example (share 0.2, 25 000 FER+, 2 000 own → k = 3) and at its floor (k ≥ 1)
+- [x] `training_job` with a recording dataset: owner test takes never read (L-003 identity of what is read);
       validation = FER+ valid + validation takes; deterministic order
-- [ ] Share outside (0, 0.9] → exit 2
-- [ ] Heavy: 1-epoch CPU run on a tiny FER+ npz + tmp takes writes a `/2` card with the policy
-- [ ] Full gate passes
+- [x] Share outside (0, 0.9] → exit 2
+- [x] Heavy: 1-epoch CPU run on a tiny FER+ npz + tmp takes writes a `/2` card with the policy
+- [x] Full gate passes
+- Placement: the takes composition (`OwnTraining`, `with_own_takes`) lives in `cli/own_data.py` with the take
+  helpers `calibrate`/`compare`/`study` share, so `cli/learning.py` only gains option wiring (design risk on
+  its size). "Never read" is proven by corrupting the test takes' sidecars (`tests/test_cli_train_collected.py`).
 **Tests**: unit + integration + heavy · **Gate**: full · **Commit**: `feat(learning): fine-tune on FER+ plus the owner's takes`
 
 ---

@@ -1,3 +1,4 @@
+import bisect
 from collections.abc import Sequence
 
 import numpy as np
@@ -45,6 +46,59 @@ class Subset:
             msg = f"index {index} outside [0, {len(self._indices)})"
             raise IndexError(msg)
         return self._dataset[self._indices[index]]
+
+    @property
+    def classes(self) -> tuple[Expression, ...]:
+        return self._dataset.classes
+
+
+def _union(parts: Sequence[LabelledDataset]) -> tuple[Expression, ...]:
+    present = {expression for part in parts for expression in part.classes}
+    return tuple(expression for expression in Expression if expression in present)
+
+
+class Concatenated:
+    """`parts` one after the other, in order (FTN-01: FER+ then the owner's faces)."""
+
+    def __init__(self, parts: Sequence[LabelledDataset]) -> None:
+        self._parts = list(parts)
+        self._starts = [0]
+        for part in self._parts:
+            self._starts.append(self._starts[-1] + len(part))
+
+    def __len__(self) -> int:
+        return self._starts[-1]
+
+    def __getitem__(self, index: int) -> LabelledSample:
+        if not 0 <= index < len(self):
+            msg = f"index {index} outside [0, {len(self)})"
+            raise IndexError(msg)
+        part = bisect.bisect_right(self._starts, index) - 1
+        return self._parts[part][index - self._starts[part]]
+
+    @property
+    def classes(self) -> tuple[Expression, ...]:
+        return _union(self._parts)
+
+
+class Repeated:
+    """`dataset` `times` times over, in order (each pass the same samples)."""
+
+    def __init__(self, dataset: LabelledDataset, times: int) -> None:
+        if times < 1:
+            msg = f"times must be >= 1, got {times}"
+            raise InvalidValueError(msg)
+        self._dataset = dataset
+        self._times = times
+
+    def __len__(self) -> int:
+        return len(self._dataset) * self._times
+
+    def __getitem__(self, index: int) -> LabelledSample:
+        if not 0 <= index < len(self):
+            msg = f"index {index} outside [0, {len(self)})"
+            raise IndexError(msg)
+        return self._dataset[index % len(self._dataset)]
 
     @property
     def classes(self) -> tuple[Expression, ...]:

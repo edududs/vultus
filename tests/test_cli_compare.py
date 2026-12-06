@@ -2,7 +2,6 @@
 tmp take root, the shade ONNX stand-in and a tiny FER+ split."""
 
 import json
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import cast
 
@@ -11,39 +10,19 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.face.expression_models import shade, write_expression_model
+from tests.own_takes import SHOWN, write_tagged_takes, write_take
 from vultus.cli.app import app
-from vultus.learning.adapters.takes import TakeFolderWriter, read_takes
+from vultus.learning.adapters.takes import read_takes
 from vultus.learning.domain import (
     CARD_SCHEMA,
     MODEL_SIDE,
-    KeptFace,
-    PlanSettings,
-    SamplerSettings,
     TakeKey,
-    TakeSummary,
     split_takes,
 )
 from vultus.shared.adapters.files import sha256_of
-from vultus.shared.domain import BoundingBox, Expression, Frame
+from vultus.shared.domain import Expression
 
 runner = CliRunner(env={"COLUMNS": "200"})
-BOX = BoundingBox(140, 100, 180, 150)
-KEYPOINTS = np.array([[152, 118], [168, 118], [160, 128], [153, 138], [167, 138]], dtype=np.float32)
-SHOWN = (Expression.HAPPY, Expression.SAD, Expression.NEUTRAL)
-
-
-def write_take(root: Path, minute: int, faces_per_expression: int = 3, tags: tuple[str, ...] = ()) -> None:
-    """A take whose frames are each one flat grey: the shade the stand-in model reads as the expression."""
-    started = datetime(2026, 12, 6, 10, minute, tzinfo=UTC)
-    take = TakeFolderWriter(
-        root, started=started, tags=tags, source="camera 0", camera=0, version="0.1.0",
-        clock=lambda: started + timedelta(seconds=90),
-    )  # fmt: skip
-    for expression in SHOWN:
-        frame = Frame(0, 0.0, np.full((240, 320, 3), shade(expression), dtype=np.uint8))
-        for n in range(faces_per_expression):
-            take.add(frame, KeptFace(expression, n * 0.5, BOX, 0.9, KEYPOINTS.copy()))
-    take.finish(TakeSummary(PlanSettings(), SamplerSettings(), (320, 240), 300, 0))
 
 
 def write_ferplus_test(folder: Path) -> Path:
@@ -59,8 +38,7 @@ def write_ferplus_test(folder: Path) -> Path:
 @pytest.fixture
 def rig(tmp_path: Path) -> dict[str, Path]:
     root = tmp_path / "collect"
-    for minute, tags in enumerate([("far",), ("far",), ("near",), ("near",), ("far",), ("near",)]):
-        write_take(root, minute, tags=tags)
+    write_tagged_takes(root)
     return {
         "root": root,
         "model": write_expression_model(tmp_path / "models"),

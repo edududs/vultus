@@ -9,6 +9,7 @@ from hypothesis import assume, given
 from hypothesis import strategies as st
 
 from vultus.learning.domain import (
+    MAX_OWN_SHARE,
     PlanSettings,
     Role,
     SamplerSettings,
@@ -16,6 +17,7 @@ from vultus.learning.domain import (
     TakeMeta,
     TakeSplit,
     missing,
+    repeat_factor,
     split_takes,
     tag_coverage,
     take_rank,
@@ -234,3 +236,21 @@ def test_a_tag_is_held_out_from_two_takes_on(carriers: int) -> None:
         pool = keys[:carriers] if carriers >= 2 else keys
         expected = min(pool, key=lambda key: take_rank(seed, key.id)).id
         assert split_takes(keys, seed).test == (expected,)
+
+
+# --- the owner's share of training (FTN-01) -----------------------------------------------------------
+
+
+def test_repeat_factor_at_the_worked_example_and_its_floor() -> None:
+    assert repeat_factor(0.2, 25_000, 2_000) == 3  # 0.2 x 25 000 / (0.8 x 2 000) = 3.125
+    assert repeat_factor(0.01, 100, 2_000) == 1  # 0.0006 rounds to 0: never fewer than one pass
+    assert repeat_factor(0.5, 1_000, 100) == 10
+    assert repeat_factor(MAX_OWN_SHARE, 10, 1) == 90
+
+
+@pytest.mark.parametrize(
+    ("share", "public", "own"), [(0.0, 10, 1), (0.9001, 10, 1), (-0.1, 10, 1), (0.2, 10, 0), (0.2, -1, 5)]
+)
+def test_impossible_shares_are_refused(share: float, public: int, own: int) -> None:
+    with pytest.raises(InvalidValueError):
+        repeat_factor(share, public, own)

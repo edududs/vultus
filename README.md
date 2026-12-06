@@ -191,6 +191,21 @@ uv run vlts calibrate --model models/expression/ferplus-cnn.onnx --out models/ex
 uv run vlts run --expression-model models/expression/ferplus-cnn-cal.onnx
 ```
 
+Fine-tune on FER+ plus your train takes: your faces are repeated so they make about `--collected-share` of the
+training set (default 0.2), validation adds your validation takes, the test takes are never read, and the card
+records the crop used. A fine-tuned model is recalibrated with its own outputs — a calibration never moves from
+one model to another.
+
+```console
+uv run vlts train --collected data/collect --crop-scale 1.4 --align --name ferplus-own
+uv run vlts calibrate --model models/expression/ferplus-own.onnx --out models/expression/ferplus-own-cal
+```
+
+### Results on the owner's takes
+
+_To be filled in from `vlts compare` once the owner's takes are recorded: v0.1.0 → best crop → + calibration →
+fine-tuned → fine-tuned + recalibrated, owner-test balanced accuracy and FER+ test accuracy per row._
+
 ## Development
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.13.

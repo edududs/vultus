@@ -5,7 +5,6 @@ splits them by take and prepares faces with `FacePixels` — the pieces `vlts co
 """
 
 import shutil
-from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
@@ -13,9 +12,8 @@ import typer
 
 from vultus.cli.collect import DEFAULT_ROOT, Root, collect_app
 from vultus.cli.learning import FERPLUS_ROOT
+from vultus.cli.own_data import OwnerFaces, owner_faces, owner_takes
 from vultus.cli.tables import CellResult, ModelRow, compare_table, split_line, study_table, tag_table
-from vultus.face.adapters.crop import FacePixels
-from vultus.learning.adapters.takes import CollectedDataset, StoredTake, read_takes
 from vultus.learning.application.datasets import materialise
 from vultus.learning.domain import (
     Calibration,
@@ -23,14 +21,9 @@ from vultus.learning.domain import (
     ExpressionModelCard,
     FaceCropPolicy,
     GroupScore,
-    LabelledArrays,
-    ModelInterface,
-    TakeKey,
-    TakeSplit,
     best_cell,
     condition_groups,
     grouped_scores,
-    split_takes,
     study_grid,
 )
 from vultus.shared.domain import (
@@ -58,43 +51,6 @@ def register(app: typer.Typer) -> None:
     app.command("calibrate")(calibrate)
     app.command("compare")(compare)
     collect_app.command("study")(study)
-
-
-@dataclass(frozen=True, slots=True)
-class OwnerTakes:
-    split: TakeSplit
-    validation: tuple[StoredTake, ...]
-    test: tuple[StoredTake, ...]
-
-
-def owner_takes(root: Path, seed: int) -> OwnerTakes:
-    """The complete takes under `root`, split by take (refused with fewer than 3)."""
-    takes = read_takes(root).takes
-    split = split_takes((TakeKey(take.meta.id, take.meta.tags) for take in takes), seed)
-    return OwnerTakes(
-        split,
-        tuple(take for take in takes if take.meta.id in split.validation),
-        tuple(take for take in takes if take.meta.id in split.test),
-    )
-
-
-@dataclass(frozen=True, slots=True)
-class OwnerFaces:
-    """Faces of some takes as model input, with each face's take tags and size (frame pixels)."""
-
-    data: LabelledArrays
-    tags: tuple[tuple[str, ...], ...]
-    face_px: tuple[float, ...]
-
-
-def owner_faces(takes: tuple[StoredTake, ...], crop: FaceCropPolicy, interface: ModelInterface) -> OwnerFaces:
-    dataset = CollectedDataset(takes, FacePixels(crop, interface))
-    indices = range(len(dataset))
-    return OwnerFaces(
-        materialise(dataset),
-        tuple(dataset.tags_of(i) for i in indices),
-        tuple(dataset.face_px_of(i) for i in indices),
-    )
 
 
 def measured(scorer: "ExpressionScorer", faces: OwnerFaces) -> tuple[ConfusionMatrix, tuple[GroupScore, ...]]:

@@ -9,7 +9,7 @@ import pytest
 from tests.fakes import InMemoryLabelledDataset
 from vultus.learning.adapters.image_folder import ImageFolderDataset
 from vultus.learning.adapters.npz_dataset import NpzLabelledDataset, save_split
-from vultus.learning.application.datasets import Subset, materialise
+from vultus.learning.application.datasets import Concatenated, Repeated, Subset, materialise
 from vultus.learning.application.errors import DatasetError
 from vultus.learning.application.ports import LabelledDataset
 from vultus.learning.domain import LabelledArrays, LabelledSample
@@ -215,3 +215,42 @@ def test_subset_refuses_indices_outside_its_parent() -> None:
     parent = InMemoryLabelledDataset([LabelledSample(tile(0), Expression.SAD)])
     with pytest.raises(InvalidValueError):
         Subset(parent, [0, 1])
+
+
+# --- views for training on FER+ plus the owner's takes (FTN-01) ------------------------------------------
+
+
+def labelled(*labels: Expression) -> InMemoryLabelledDataset:
+    return InMemoryLabelledDataset([LabelledSample(tile(i), label) for i, label in enumerate(labels)])
+
+
+def test_concatenated_reads_its_parts_in_order() -> None:
+    first, second = labelled(Expression.HAPPY, Expression.SAD), labelled(Expression.FEAR)
+    joined = Concatenated([first, InMemoryLabelledDataset([]), second])
+    assert len(joined) == 3
+    assert [joined[i].label for i in range(3)] == [Expression.HAPPY, Expression.SAD, Expression.FEAR]
+    np.testing.assert_array_equal(joined[2].image, second[0].image)
+    for index in (-1, 3):
+        with pytest.raises(IndexError):
+            joined[index]
+
+
+def test_repeated_passes_over_the_same_samples() -> None:
+    base = labelled(Expression.HAPPY, Expression.SAD)
+    repeated = Repeated(base, 3)
+    assert len(repeated) == 6
+    assert [repeated[i].label for i in range(6)] == [Expression.HAPPY, Expression.SAD] * 3
+    np.testing.assert_array_equal(repeated[4].image, base[0].image)
+    with pytest.raises(IndexError):
+        repeated[6]
+    with pytest.raises(InvalidValueError):
+        Repeated(base, 0)
+
+
+def test_views_are_deterministic_when_materialised_twice() -> None:
+    """FTN-03: same inputs, same arrays in the same order."""
+    view = Concatenated([labelled(Expression.ANGRY), Repeated(labelled(Expression.SAD, Expression.FEAR), 2)])
+    first, second = materialise(view), materialise(view)
+    np.testing.assert_array_equal(first.images, second.images)
+    np.testing.assert_array_equal(first.labels, second.labels)
+    assert first.labels.tolist() == [0, 4, 2, 4, 2]

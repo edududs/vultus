@@ -63,6 +63,7 @@ from .model_card import (
 from .sample import LabelledSample
 from .split import class_weights, stratified_holdout
 from .take_split import (
+    MAX_OWN_SHARE,
     MIN_FACES_PER_EXPRESSION,
     MIN_TAKES,
     MIN_TAKES_TO_TRAIN,
@@ -71,6 +72,7 @@ from .take_split import (
     TakeKey,
     TakeSplit,
     missing,
+    repeat_factor,
     split_takes,
     tag_coverage,
     take_rank,
@@ -87,6 +89,7 @@ __all__ = [
     "FACE_SIZES",
     "FERPLUS_COLUMNS",
     "GUARDRAIL_PP",
+    "MAX_OWN_SHARE",
     "MIN_FACES_PER_EXPRESSION",
     "MIN_TAKES",
     "MIN_TAKES_TO_TRAIN",
@@ -142,6 +145,7 @@ __all__ = [
     "majority_label",
     "missing",
     "normalise_tags",
+    "repeat_factor",
     "split_takes",
     "stored_side_for",
     "stratified_holdout",
