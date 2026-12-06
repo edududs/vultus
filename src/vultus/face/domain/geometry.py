@@ -80,3 +80,33 @@ def centroid_inside(points: NDArray[np.float32], box: BoundingBox) -> bool:
     """Whether the mean of `points` lies inside `box` (edges included)."""
     x, y = (float(value) for value in points.mean(axis=0, dtype=np.float64))
     return box.x1 <= x <= box.x2 and box.y1 <= y <= box.y2
+
+
+@dataclass(frozen=True, slots=True)
+class PixelSquare:
+    """A square of whole pixels `[x, x + side) x [y, y + side)`; it may reach past any edge of the frame."""
+
+    x: int
+    y: int
+    side: int
+
+    def __post_init__(self) -> None:
+        if self.side < 1:
+            msg = f"side must be >= 1, got {self.side}"
+            raise InvalidValueError(msg)
+
+
+def pixel_square(box: BoundingBox) -> PixelSquare:
+    """The whole-pixel square nearest a square box: side `max(1, round(longer side))`, centred on the box."""
+    side = max(1, round(max(box.width, box.height)))
+    cx, cy = box.center
+    return PixelSquare(round(cx - side / 2), round(cy - side / 2), side)
+
+
+def replicate_crop(image: NDArray[np.uint8], square: PixelSquare) -> NDArray[np.uint8]:
+    """The pixels of `square` in `image`; those outside the image repeat its nearest edge pixel (OpenCV's
+    `BORDER_REPLICATE`), so every square, even one wholly outside, gives a full `side x side` crop."""
+    height, width = image.shape[:2]
+    rows = np.clip(np.arange(square.y, square.y + square.side), 0, height - 1)
+    columns = np.clip(np.arange(square.x, square.x + square.side), 0, width - 1)
+    return image[np.ix_(rows, columns)]

@@ -357,3 +357,49 @@ class InMemoryModelFiles:
             msg = f"cannot download {asset.url}: unreachable"
             raise ModelDownloadError(msg)
         self.statuses[asset.name] = AssetStatus.PRESENT
+
+
+class Node:
+    """A tensor as `OnnxSession.get_inputs()` / `get_outputs()` describe it."""
+
+    def __init__(self, name: str, shape: Sequence[int | str | None]) -> None:
+        self._name = name
+        self._shape = shape
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @property
+    def shape(self) -> Sequence[int | str | None]:
+        return self._shape
+
+
+def uniform_scores(faces: int) -> NDArray[np.float32]:
+    return np.full((faces, len(Expression)), 1 / len(Expression), dtype=np.float32)
+
+
+class RecordingExpressionSession:
+    """An `OnnxSession` for the expression model: keeps every batch it is fed and answers `scores` (default:
+    uniform probabilities, one row per face)."""
+
+    def __init__(self, scores: Callable[[int], NDArray[np.float32]] | None = None) -> None:
+        self.feeds: list[dict[str, NDArray[np.float32]]] = []
+        self.output_names: list[Sequence[str] | None] = []
+        self._scores = scores or uniform_scores
+
+    def run(
+        self, output_names: Sequence[str] | None, input_feed: Mapping[str, NDArray[np.float32]]
+    ) -> Sequence[object]:
+        self.output_names.append(output_names)
+        self.feeds.append(dict(input_feed))
+        return [self._scores(len(next(iter(input_feed.values()))))]
+
+    def get_inputs(self) -> Sequence[Node]:
+        return [Node("faces", ["N", 1, 48, 48])]
+
+    def get_outputs(self) -> Sequence[Node]:
+        return [Node("scores", ["N", len(Expression)])]
+
+    def get_providers(self) -> list[str]:
+        return ["CPUExecutionProvider"]

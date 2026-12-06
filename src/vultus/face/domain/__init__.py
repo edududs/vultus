@@ -7,9 +7,12 @@ from .geometry import (
     LANDMARK_CROP_SCALE,
     MIN_CROP_SIDE,
     CropRegion,
+    PixelSquare,
     centroid_inside,
     detection_size,
     landmark_crop,
+    pixel_square,
+    replicate_crop,
     to_frame,
 )
 from .prediction import ExpressionPrediction
@@ -27,9 +30,12 @@ __all__ = [
     "Face",
     "FaceAssignment",
     "FaceLandmarks",
+    "PixelSquare",
     "associate",
     "centroid_inside",
     "detection_size",
     "landmark_crop",
+    "pixel_square",
+    "replicate_crop",
     "to_frame",
 ]
