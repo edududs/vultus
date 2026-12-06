@@ -104,10 +104,10 @@
 ## Handoff
 
 - **Feature**: **v0.1.0 tagged** (MVP, main @ d98b5ba)
-- **Phase / Task**: choose first refinement
+- **Phase / Task**: R4 (owner chose: collect + crop/alignment + calibration + fine-tune) — lane `r4-expression` (`../vultus-r4`)
 - **Completed**: M0–M6. Owner live run (webcam, 10.7 min, 14 256 frames): 22.2 FPS mean (median frame 43 ms, p95 64 ms); one stable track ID throughout; face + expression in 95 % of frames; readings neutral 62 % / happy 26 % / surprise, angry, sad 3–5 % / fear, disgust never — owner: "happy" is good, others need exaggerated faces, "sad" hard to reproduce
 - **In-progress**: none in this session
-- **Next step**: R4 (collect + fine-tune, plus crop/alignment tuning) is the most visible gain; R1 (perf) second — MVP is above the 20 FPS floor
+- **Next step**: R4 checkpoints; relay the recording protocol to the owner; then R1 (perf)
 - **Blockers**: none
 - **Deferred**: iou clamp is dead code (kept as guard); `vlts doctor` camera probe prints an OpenCV `[WARN] can't capture by index` on stderr (cosmetic); DPI scaling ≠ 100 % untested (documented in M1)
 - **Uncommitted files**: none
