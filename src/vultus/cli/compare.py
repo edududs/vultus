@@ -1,26 +1,37 @@
-"""`vlts calibrate`: a model calibrated on the owner's validation takes, as a new model + card (CAL-03).
+"""`vlts calibrate`, `vlts compare` and `vlts collect study`: models and crops measured on the owner's takes.
 
-ONNX Runtime is imported inside the command, so `vlts --help` stays light. The takes, their split and the
-face crop are the same pieces `vlts collect list` and the study use.
+ONNX Runtime is imported inside the commands, so `vlts --help` stays light. Every command reads the takes,
+splits them by take and prepares faces with `FacePixels` — the pieces `vlts collect list` and `vlts run` use.
 """
 
 import shutil
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from vultus.cli.collect import DEFAULT_ROOT, Root
+from vultus.cli.collect import DEFAULT_ROOT, Root, collect_app
 from vultus.cli.learning import FERPLUS_ROOT
-from vultus.learning.adapters.takes import CollectedDataset, read_takes
+from vultus.cli.tables import CellResult, ModelRow, compare_table, split_line, study_table, tag_table
+from vultus.face.adapters.crop import FacePixels
+from vultus.learning.adapters.takes import CollectedDataset, StoredTake, read_takes
 from vultus.learning.application.datasets import materialise
 from vultus.learning.domain import (
     Calibration,
     ConfusionMatrix,
     ExpressionModelCard,
     FaceCropPolicy,
+    GroupScore,
+    LabelledArrays,
+    ModelInterface,
     TakeKey,
+    TakeSplit,
+    best_cell,
+    condition_groups,
+    grouped_scores,
     split_takes,
+    study_grid,
 )
 from vultus.shared.domain import (
     CorruptModelError,
@@ -35,8 +46,64 @@ SplitSeed = Annotated[int, typer.Option(min=0, help="Seed of the split by take."
 Ferplus = Annotated[Path, typer.Option(help="Prepared FER+ splits; the card's test is FER+ test.")]
 
 
+if TYPE_CHECKING:
+    from vultus.learning.application.ports import ExpressionScorer
+
+Models = Annotated[
+    list[Path], typer.Option("--model", help="An exported .onnx model, its card beside it (repeatable).")
+]
+
+
 def register(app: typer.Typer) -> None:
     app.command("calibrate")(calibrate)
+    app.command("compare")(compare)
+    collect_app.command("study")(study)
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerTakes:
+    split: TakeSplit
+    validation: tuple[StoredTake, ...]
+    test: tuple[StoredTake, ...]
+
+
+def owner_takes(root: Path, seed: int) -> OwnerTakes:
+    """The complete takes under `root`, split by take (refused with fewer than 3)."""
+    takes = read_takes(root).takes
+    split = split_takes((TakeKey(take.meta.id, take.meta.tags) for take in takes), seed)
+    return OwnerTakes(
+        split,
+        tuple(take for take in takes if take.meta.id in split.validation),
+        tuple(take for take in takes if take.meta.id in split.test),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerFaces:
+    """Faces of some takes as model input, with each face's take tags and size (frame pixels)."""
+
+    data: LabelledArrays
+    tags: tuple[tuple[str, ...], ...]
+    face_px: tuple[float, ...]
+
+
+def owner_faces(takes: tuple[StoredTake, ...], crop: FaceCropPolicy, interface: ModelInterface) -> OwnerFaces:
+    dataset = CollectedDataset(takes, FacePixels(crop, interface))
+    indices = range(len(dataset))
+    return OwnerFaces(
+        materialise(dataset),
+        tuple(dataset.tags_of(i) for i in indices),
+        tuple(dataset.face_px_of(i) for i in indices),
+    )
+
+
+def measured(scorer: "ExpressionScorer", faces: OwnerFaces) -> tuple[ConfusionMatrix, tuple[GroupScore, ...]]:
+    """Confusion over `faces` and per condition group (STU-01, CMP-02)."""
+    from vultus.learning.application.evaluation import predict_classes  # noqa: PLC0415 - with the scorer
+
+    predictions = predict_classes(scorer, faces.data.images)
+    groups = grouped_scores(faces.data.labels, predictions, condition_groups(faces.tags, faces.face_px))
+    return ConfusionMatrix.of(faces.data.labels, predictions), tuple(groups)
 
 
 def _fail(message: str) -> typer.Exit:
@@ -99,8 +166,7 @@ def calibrate(  # noqa: PLR0913 - one parameter per CLI option
     ferplus: Ferplus = FERPLUS_ROOT,
 ) -> None:
     """Fit temperature and per-class bias on the validation takes; re-measure FER+ test with them."""
-    from vultus.face.adapters.crop import FacePixels  # noqa: PLC0415 - cv2 and ONNX Runtime on demand
-    from vultus.learning.adapters.model_store import FileModelStore  # noqa: PLC0415
+    from vultus.learning.adapters.model_store import FileModelStore  # noqa: PLC0415 - ONNX Runtime on demand
     from vultus.learning.adapters.npz_dataset import NpzLabelledDataset  # noqa: PLC0415
     from vultus.learning.adapters.onnx_scorer import OnnxExpressionScorer  # noqa: PLC0415
     from vultus.learning.application.calibration import CalibratedScorer, calibrated_card  # noqa: PLC0415
@@ -110,10 +176,9 @@ def calibrate(  # noqa: PLR0913 - one parameter per CLI option
     try:
         card = usable_card(model)
         crop = crop_policy(card.crop, crop_scale, align)
-        listing = read_takes(root)
-        split = split_takes((TakeKey(take.meta.id, take.meta.tags) for take in listing.takes), split_seed)
-        validation_takes = [take for take in listing.takes if take.meta.id in split.validation]
-        validation = materialise(CollectedDataset(validation_takes, FacePixels(crop, card.interface)))
+        takes = owner_takes(root, split_seed)
+        split = takes.split
+        validation = owner_faces(takes.validation, crop, card.interface).data
         test = materialise(NpzLabelledDataset(ferplus / "test.npz"))
         scorer = OnnxExpressionScorer(model, card.interface)
         fitted_on = f"{root.name} validation takes (split seed {split_seed}): {', '.join(split.validation)}"
@@ -161,3 +226,67 @@ def _report(
     typer.echo(score_line("validation takes, uncalibrated", before))
     typer.echo(score_line("validation takes, calibrated", after))
     typer.echo(score_line("FER+ test, calibrated (the card's)", test))
+
+
+def compare(
+    model: Models,
+    *,
+    root: Root = DEFAULT_ROOT,
+    split_seed: SplitSeed = 0,
+    ferplus: Ferplus = FERPLUS_ROOT,
+) -> None:
+    """Models side by side on the owner's test takes and FER+ test, each with its own card's crop and
+    calibration (CMP-01..03); the first is the reference for the FER+ guardrail."""
+    from vultus.learning.adapters.npz_dataset import NpzLabelledDataset  # noqa: PLC0415 - ONNX Runtime on demand
+    from vultus.learning.adapters.onnx_scorer import OnnxExpressionScorer  # noqa: PLC0415
+    from vultus.learning.application.calibration import CalibratedScorer  # noqa: PLC0415
+    from vultus.learning.application.evaluation import evaluate  # noqa: PLC0415
+
+    try:
+        takes = owner_takes(root, split_seed)
+        ferplus_test = materialise(NpzLabelledDataset(ferplus / "test.npz"))
+        rows: list[ModelRow] = []
+        for path in model:
+            card = usable_card(path)
+            scorer = CalibratedScorer(OnnxExpressionScorer(path, card.interface), card.calibration)
+            owner, groups = measured(scorer, owner_faces(takes.test, card.crop, card.interface))
+            rows.append(ModelRow(path.stem, card.calibration, owner, evaluate(scorer, ferplus_test), groups))
+    except VultusError as error:
+        raise _fail(str(error)) from error
+    typer.echo(f"owner test: {rows[0].owner.total} faces; FER+ test: {len(ferplus_test)} faces\n")
+    typer.echo(compare_table(rows))
+    typer.echo("\nowner-test balanced accuracy per condition\n")
+    typer.echo(tag_table(rows))
+    typer.echo("\n" + split_line(takes.split))
+
+
+def study(
+    model: Annotated[Path, typer.Option(help="The exported .onnx model, its card beside it.")],
+    *,
+    root: Root = DEFAULT_ROOT,
+    split_seed: SplitSeed = 0,
+) -> None:
+    """Score one model under each crop of the grid on the validation and test takes; name the crop with the
+    best validation balanced accuracy (STU-01, STU-02)."""
+    from vultus.learning.adapters.onnx_scorer import OnnxExpressionScorer  # noqa: PLC0415 - ONNX Runtime on demand
+    from vultus.learning.application.calibration import CalibratedScorer  # noqa: PLC0415
+
+    try:
+        card = usable_card(model)
+        takes = owner_takes(root, split_seed)
+        scorer = CalibratedScorer(OnnxExpressionScorer(model, card.interface), card.calibration)
+        cells: list[CellResult] = []
+        for crop in study_grid(card.crop):
+            validation, _ = measured(scorer, owner_faces(takes.validation, crop, card.interface))
+            test, groups = measured(scorer, owner_faces(takes.test, crop, card.interface))
+            cells.append(CellResult(crop, validation, test, groups))
+    except VultusError as error:
+        raise _fail(str(error)) from error
+    best = best_cell([cell.validation.balanced_accuracy for cell in cells])
+    typer.echo(study_table(cells, best))
+    chosen = cells[best].crop
+    typer.echo(
+        f"best crop on validation: scale {chosen.scale:g}, {'eye-line' if chosen.aligned else 'unaligned'}"
+        f" -> vlts calibrate --crop-scale {chosen.scale:g} {'--align' if chosen.aligned else '--no-align'}"
+    )
+    typer.echo(split_line(takes.split))

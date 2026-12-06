@@ -1,4 +1,5 @@
-"""CAL-03: `vlts calibrate` end to end on a tmp take root, the shade ONNX stand-in and a tiny FER+ split."""
+"""CAL-03, STU-01/02, CMP-01..03: `vlts calibrate`, `vlts compare` and `vlts collect study` end to end on a
+tmp take root, the shade ONNX stand-in and a tiny FER+ split."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -31,11 +32,11 @@ KEYPOINTS = np.array([[152, 118], [168, 118], [160, 128], [153, 138], [167, 138]
 SHOWN = (Expression.HAPPY, Expression.SAD, Expression.NEUTRAL)
 
 
-def write_take(root: Path, minute: int, faces_per_expression: int = 3) -> None:
+def write_take(root: Path, minute: int, faces_per_expression: int = 3, tags: tuple[str, ...] = ()) -> None:
     """A take whose frames are each one flat grey: the shade the stand-in model reads as the expression."""
     started = datetime(2026, 12, 6, 10, minute, tzinfo=UTC)
     take = TakeFolderWriter(
-        root, started=started, tags=(), source="camera 0", camera=0, version="0.1.0",
+        root, started=started, tags=tags, source="camera 0", camera=0, version="0.1.0",
         clock=lambda: started + timedelta(seconds=90),
     )  # fmt: skip
     for expression in SHOWN:
@@ -58,8 +59,8 @@ def write_ferplus_test(folder: Path) -> Path:
 @pytest.fixture
 def rig(tmp_path: Path) -> dict[str, Path]:
     root = tmp_path / "collect"
-    for minute in range(4):
-        write_take(root, minute)
+    for minute, tags in enumerate([("far",), ("far",), ("near",), ("near",), ("far",), ("near",)]):
+        write_take(root, minute, tags=tags)
     return {
         "root": root,
         "model": write_expression_model(tmp_path / "models"),
@@ -165,3 +166,59 @@ def test_a_card_for_another_model_is_refused(rig: dict[str, Path]) -> None:
     result = runner.invoke(app, calibrate(rig))
     assert result.exit_code == 1
     assert "it is for a model with sha256" in result.output
+
+
+def test_compare_prints_both_tables_and_the_split(rig: dict[str, Path]) -> None:
+    assert runner.invoke(app, calibrate(rig)).exit_code == 0
+    calibrated = rig["out"].with_suffix(".onnx")
+
+    result = runner.invoke(
+        app,
+        ["compare", "--model", str(rig["model"]), "--model", str(calibrated), "--root", str(rig["root"]),
+         "--ferplus", str(rig["ferplus"])],
+    )  # fmt: skip
+
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    rows = [line for line in lines if line.startswith(("| ferplus-cnn ", "| ferplus-cnn-cal "))]
+    assert [row.split("|")[1].strip() for row in rows] == [
+        "ferplus-cnn",
+        "ferplus-cnn-cal",
+        "ferplus-cnn",
+        "ferplus-cnn-cal",
+    ]
+    assert rows[0].split("|")[2].strip() == "—"  # the plain model has no T
+    assert rows[1].split("|")[2].strip() != "—"  # the calibrated one shows its T
+    assert any(line.startswith("| model | far | no far | near | no near |") for line in lines)
+    assert "split by take (seed 0): test " in result.output
+    assert "FER+ test: 14 faces" in result.output
+
+
+def test_study_scores_every_crop_and_names_the_best(rig: dict[str, Path]) -> None:
+    result = runner.invoke(
+        app, ["collect", "study", "--model", str(rig["model"]), "--root", str(rig["root"])]
+    )
+
+    assert result.exit_code == 0, result.output
+    rows = [line for line in result.output.splitlines() if line.startswith("| 1")]
+    assert len(rows) == 10
+    assert rows[0].startswith("| 1.25 unaligned")
+    assert "best crop on validation: scale " in result.output
+    assert "split by take (seed 0): " in result.output
+
+
+def test_compare_with_too_few_takes_fails(rig: dict[str, Path], tmp_path: Path) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "compare",
+            "--model",
+            str(rig["model"]),
+            "--root",
+            str(tmp_path / "none"),
+            "--ferplus",
+            str(rig["ferplus"]),
+        ],
+    )
+    assert result.exit_code == 1
+    assert "need at least 3 takes, have 0" in result.output

@@ -171,6 +171,16 @@ uv run vlts collect list                                   # takes x tags x face
   holds out takes that cover each tag, and reports break accuracy down by tag.
 - During capture, go from subtle to strong and move your head a little; for neutral, keep a relaxed face.
 
+Measure on your takes. `study` scores one model under ten face crops (scale 1.0–1.5, with and without
+levelling the eyes) and names the crop with the best validation balanced accuracy; `compare` puts models side
+by side on your test takes and on FER+ test, broken down by tag and face size, and flags a model whose FER+
+accuracy falls more than 2 points below the first one's (`guardrail`).
+
+```console
+uv run vlts collect study --model models/expression/ferplus-cnn.onnx
+uv run vlts compare --model models/expression/ferplus-cnn.onnx --model models/expression/ferplus-cnn-cal.onnx
+```
+
 Calibrate a model to your takes: a temperature and a per-class bias, fitted on the validation takes of the
 split by take, travel in the model card (schema `/2`) and apply to every prediction. The model file is copied
 unchanged; the card's test metrics are FER+ test re-measured with the calibration.

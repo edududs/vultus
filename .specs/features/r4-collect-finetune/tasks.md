@@ -171,11 +171,14 @@ classifier applies it (CRD-02); `CalibratedScorer`; `vlts calibrate` (`cli/compa
 `tests/test_cli_compare.py`, `tests/test_cli_collect.py`
 **Depends on**: T6 · **Requirement**: STU-01, STU-02, CMP-01..04
 **Done when**:
-- [ ] Grouped evaluation: counts per group sum to the totals; empty group shown as `—`, never 0.0
-- [ ] `best_cell`: highest validation BA, ties → earlier grid cell (exact tie asserted)
-- [ ] `compare_table`: row order, Δ vs first row, `T`/`b` shown for calibrated rows, `guardrail` at exactly −2 pp not flagged, −2.01 pp flagged (L-009)
-- [ ] End-to-end with stand-in ONNX + tmp takes: both commands print the tables and the split
-- [ ] Full gate passes
+- [x] Grouped evaluation: counts per group sum to the totals; empty group shown as `—`, never 0.0
+- [x] `best_cell`: highest validation BA, ties → earlier grid cell (exact tie asserted)
+- [x] `compare_table`: row order, Δ vs first row, `T`/`b` shown for calibrated rows, `guardrail` at exactly −2 pp not flagged, −2.01 pp flagged (L-009)
+- [x] End-to-end with stand-in ONNX + tmp takes: both commands print the tables and the split
+- [x] Full gate passes
+- Placement: the pure pieces (grid, best cell, groups, guardrail) are `learning/domain/comparison.py`
+  (tests `tests/learning/test_comparison.py`); the Markdown formatting is `cli/tables.py`
+  (`tests/test_cli_tables.py`); `study` is registered on the `collect` group from `cli/compare.py`.
 **Tests**: unit + integration · **Gate**: full · **Commit**: `feat(cli): crop study and before/after comparison on own takes`
 
 ### T8: Train with the owner's takes
