@@ -115,3 +115,9 @@ def test_the_threshold_is_a_probability(threshold: float) -> None:
 def test_rows_and_labels_must_pair_up() -> None:
     with pytest.raises(InvalidValueError):
         detections_from(rows([10, 10, 50, 50, 0.9]), labels(0, 0), HD, THRESHOLD)
+
+
+def test_a_score_exactly_at_the_threshold_is_kept() -> None:
+    [found] = decode(rows([10, 10, 50, 50, THRESHOLD]), labels(0))
+
+    assert found.score == THRESHOLD
