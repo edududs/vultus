@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 10,
+  "next_id": 13,
   "lessons": [
     {
       "id": "L-001",
@@ -14,16 +14,18 @@
       "status": "confirmed",
       "features": [
         "m1-capture",
+        "m2-person-detection",
         "m4-face"
       ],
-      "recurrence": 2,
+      "recurrence": 3,
       "harmful": 0,
       "evidence": [
         "Q14 window.py:81 (adapters)",
+        "R17 tracking/adapters/yolox.py:89 (DET-06 path via open_person_detector) (adapters)",
         "M06/M10 yunet.py:90,96 (adapters)"
       ],
       "created": "2026-12-05T22:20:44Z",
-      "last_seen": "2026-12-06T00:01:02Z"
+      "last_seen": "2026-12-06T00:41:58Z"
     },
     {
       "id": "L-002",
@@ -31,17 +33,19 @@
       "text": "Extract option-to-behaviour decisions in the CLI composition root into pure, injectable functions and test them, plus one end-to-end wiring test.",
       "signal": "surviving_mutant",
       "scope": "cli",
-      "status": "candidate",
+      "status": "confirmed",
       "features": [
-        "m1-capture"
+        "m1-capture",
+        "m2-person-detection"
       ],
-      "recurrence": 1,
+      "recurrence": 2,
       "harmful": 0,
       "evidence": [
-        "M1 validation P01-P06 (cli)"
+        "M1 validation P01-P06 (cli)",
+        "M13 cli/models.py:61 (MOD-08); M14 cli/run.py:107 (RUN-04) (cli)"
       ],
       "created": "2026-12-05T22:20:44Z",
-      "last_seen": "2026-12-05T22:20:44Z"
+      "last_seen": "2026-12-06T00:07:58Z"
     },
     {
       "id": "L-003",
@@ -99,6 +103,80 @@
     },
     {
       "id": "L-006",
+      "key": "ac_gap::when an ac lists several facts an error message must carry assert each of them not only the shared suffix",
+      "text": "When an AC lists several facts an error message must carry, assert each of them, not only the shared suffix.",
+      "signal": "ac_gap",
+      "scope": "adapters",
+      "status": "candidate",
+      "features": [
+        "m2-person-detection"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "DET-06 tracking/adapters/yolox.py:49 (adapters)"
+      ],
+      "created": "2026-12-06T00:07:58Z",
+      "last_seen": "2026-12-06T00:07:58Z"
+    },
+    {
+      "id": "L-007",
+      "key": "surviving_mutant::fast tests must not depend on files in the working directory such as pulled models point them at a tmp directory so the kill holds on a clean clone",
+      "text": "Fast tests must not depend on files in the working directory such as pulled models; point them at a tmp directory so the kill holds on a clean clone.",
+      "signal": "surviving_mutant",
+      "scope": "tests",
+      "status": "candidate",
+      "features": [
+        "m2-person-detection"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M14 cli/run.py:107; test_cli_run.py:51 depends on ./models (tests)"
+      ],
+      "created": "2026-12-06T00:07:59Z",
+      "last_seen": "2026-12-06T00:07:59Z"
+    },
+    {
+      "id": "L-008",
+      "key": "surviving_mutant::when the spec requires a side effect such as a logged warning assert it at the call site with caplog testing only the pure text builder leaves the emission unpinned",
+      "text": "When the spec requires a side effect such as a logged warning, assert it at the call site with caplog; testing only the pure text builder leaves the emission unpinned.",
+      "signal": "surviving_mutant",
+      "scope": "adapters",
+      "status": "candidate",
+      "features": [
+        "m2-person-detection"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M11 shared/adapters/onnx_runtime.py:99 (GPU-03) (adapters)"
+      ],
+      "created": "2026-12-06T00:07:59Z",
+      "last_seen": "2026-12-06T00:07:59Z"
+    },
+    {
+      "id": "L-009",
+      "key": "surviving_mutant::test a threshold at its exact boundary value not only just below it",
+      "text": "Test a threshold at its exact boundary value, not only just below it.",
+      "signal": "surviving_mutant",
+      "scope": "domain",
+      "status": "confirmed",
+      "features": [
+        "m2-person-detection",
+        "m4-face"
+      ],
+      "recurrence": 2,
+      "harmful": 0,
+      "evidence": [
+        "M07 tracking/domain/postprocess.py:34 (DET-03) (domain)",
+        "M18 geometry.py:67 (LMK-05) (tests)"
+      ],
+      "created": "2026-12-06T00:07:59Z",
+      "last_seen": "2026-12-06T00:41:59Z"
+    },
+    {
+      "id": "L-010",
       "key": "surviving_mutant::pin every vendor setting the spec names thresholds options by reading it back from the built object or a pure options builder end to end behaviour on one sample rarely discriminates it",
       "text": "Pin every vendor setting the spec names (thresholds, options) by reading it back from the built object or a pure options builder; end-to-end behaviour on one sample rarely discriminates it.",
       "signal": "surviving_mutant",
@@ -112,29 +190,11 @@
       "evidence": [
         "M12 yunet.py:26, M20 mediapipe_fitter.py:18 (FDT-01, LMK-01) (adapters)"
       ],
-      "created": "2026-12-06T00:01:02Z",
-      "last_seen": "2026-12-06T00:01:02Z"
+      "created": "2026-12-06T00:41:59Z",
+      "last_seen": "2026-12-06T00:41:59Z"
     },
     {
-      "id": "L-007",
-      "key": "surviving_mutant::pair every property test over a numeric threshold with worked examples at the exact boundary and one past it random draws rarely hit the boundary",
-      "text": "Pair every property test over a numeric threshold with worked examples at the exact boundary and one past it; random draws rarely hit the boundary.",
-      "signal": "surviving_mutant",
-      "scope": "tests",
-      "status": "candidate",
-      "features": [
-        "m4-face"
-      ],
-      "recurrence": 1,
-      "harmful": 0,
-      "evidence": [
-        "M18 geometry.py:67 (LMK-05) (tests)"
-      ],
-      "created": "2026-12-06T00:01:03Z",
-      "last_seen": "2026-12-06T00:01:03Z"
-    },
-    {
-      "id": "L-008",
+      "id": "L-011",
       "key": "surviving_mutant::choose a test input on which the correct and the plausible wrong implementation give different results and assert that difference once as a guard",
       "text": "Choose a test input on which the correct and the plausible wrong implementation give different results, and assert that difference once as a guard.",
       "signal": "surviving_mutant",
@@ -148,11 +208,11 @@
       "evidence": [
         "M10 yunet.py:90 vs test_yunet.py:133-139 (iteration 2) (tests)"
       ],
-      "created": "2026-12-06T00:06:07Z",
-      "last_seen": "2026-12-06T00:06:07Z"
+      "created": "2026-12-06T00:42:00Z",
+      "last_seen": "2026-12-06T00:42:00Z"
     },
     {
-      "id": "L-009",
+      "id": "L-012",
       "key": "surviving_mutant::keep each spec named setting in one place on the production path a second copy of a default in a wrapper is unpinned by tests of the first",
       "text": "Keep each spec-named setting in one place on the production path; a second copy of a default in a wrapper is unpinned by tests of the first.",
       "signal": "surviving_mutant",
@@ -166,8 +226,8 @@
       "evidence": [
         "N01 yunet.py:76-85 (iteration 2) (adapters)"
       ],
-      "created": "2026-12-06T00:06:07Z",
-      "last_seen": "2026-12-06T00:06:07Z"
+      "created": "2026-12-06T00:42:01Z",
+      "last_seen": "2026-12-06T00:42:01Z"
     }
   ]
 }

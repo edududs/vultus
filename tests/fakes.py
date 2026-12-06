@@ -97,6 +97,17 @@ class SequentialTracker:
         return [Track(number, d.box, d.score) for number, d in enumerate(detections, start=1)]
 
 
+class RecordingTracker:
+    """Numbers detections like `SequentialTracker` and records the timestamp of each update."""
+
+    def __init__(self) -> None:
+        self.timestamps: list[float] = []
+
+    def update(self, detections: Sequence[Detection], timestamp: float) -> Sequence[Track]:
+        self.timestamps.append(timestamp)
+        return SequentialTracker().update(detections, timestamp)
+
+
 class ScriptedFaceDetector:
     """Returns the faces scripted for each frame index; none for the others. Counts its calls."""
 

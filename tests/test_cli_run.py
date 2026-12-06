@@ -21,7 +21,8 @@ SUMMARY = re.compile(r"frames: (\d+)  fps: (\d+\.\d)\n")
 
 
 def vlts(*args: str | Path) -> tuple[int, str, str]:
-    result = runner.invoke(app, ["run", *map(str, args)])
+    """`vlts run` as M1 specified it: capture, show and record, without person detection (M2)."""
+    result = runner.invoke(app, ["run", "--no-detect", *map(str, args)])
     return result.exit_code, result.stdout, result.stderr
 
 

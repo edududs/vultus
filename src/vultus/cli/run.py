@@ -1,5 +1,8 @@
-"""`vlts run`: open a source, show and/or record it, close everything opened (CLI-01, CLI-02)."""
+"""`vlts run`: open a source, find the people in it, show and/or record it, close everything opened
+(CLI-01, CLI-02, RUN-03..05)."""
 
+import logging
+from collections.abc import Callable, Sequence
 from contextlib import ExitStack, closing
 from dataclasses import dataclass
 from enum import StrEnum
@@ -13,18 +16,21 @@ from vultus.capture.adapters.hardware.webcam import WebcamSource
 from vultus.capture.adapters.image import ImageFileSource
 from vultus.capture.adapters.video import VideoFileSource
 from vultus.capture.application.ports import FrameSource
+from vultus.cli.options import INTERRUPTED, ModelsDir
 from vultus.output.adapters.hardware.window import LiveWindow
 from vultus.output.adapters.video import VideoFileSink
 from vultus.output.domain import fourcc_for
-from vultus.runtime.application.analysis import empty_analysis
+from vultus.runtime.application.analysis import PersonAnalysis, empty_analysis
 from vultus.runtime.application.sequential import SequentialPipelineRunner
-from vultus.shared.domain import VultusError
+from vultus.shared.adapters.model_files import DEFAULT_MODELS_DIR
+from vultus.shared.domain import Frame, MissingModelError, ModelAsset, SceneAnalysis, VultusError
+from vultus.tracking.adapters.models import PERSON_DETECTOR
+from vultus.tracking.adapters.provisional import PerFrameTracker
 
 if TYPE_CHECKING:
     from vultus.output.application.ports import FrameSink
 
-INTERRUPTED = 130
-"""Conventional exit code after Ctrl+C (128 + SIGINT)."""
+logger = logging.getLogger(__name__)
 
 
 class SourceKind(StrEnum):
@@ -48,6 +54,31 @@ def window_options(source: SourceKind) -> WindowOptions:
     return WindowOptions(exclude_from_capture=source is SourceKind.SCREEN, paced=source is SourceKind.VIDEO)
 
 
+def person_analysis(
+    *,
+    detect: bool,
+    models_dir: Path,
+    asset: ModelAsset = PERSON_DETECTOR,
+    providers: Sequence[str] | None = None,
+) -> Callable[[Frame], SceneAnalysis]:
+    """What `vlts run` sees in each frame (RUN-03, RUN-04): people when detection is on and the model is
+    pulled; nobody, after one warning, when the model is missing; nobody, without opening anything, with
+    `--no-detect`. A corrupt model raises `CorruptModelError` (exit 1, RUN-05). `providers` defaults to CUDA
+    first."""
+    if not detect:
+        return empty_analysis
+    # ONNX Runtime loads only when detection runs: `vlts --help` stays light (TRN-01)
+    from vultus.shared.adapters.onnx_runtime import CUDA_FIRST  # noqa: PLC0415
+    from vultus.tracking.adapters.yolox import open_person_detector  # noqa: PLC0415
+
+    try:
+        detector = open_person_detector(models_dir, providers or CUDA_FIRST, asset=asset)
+    except MissingModelError as error:
+        logger.warning("person detection is off: %s", error)
+        return empty_analysis
+    return PersonAnalysis(detector, PerFrameTracker())
+
+
 def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
     *,
     source: Annotated[SourceKind, typer.Option(help="Where frames come from.")],
@@ -63,10 +94,13 @@ def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
         Path | None, typer.Option(help="Also record the annotated video (.mp4 or .avi).")
     ] = None,
     no_window: Annotated[bool, typer.Option("--no-window", help="Do not open the live window.")] = False,
+    no_detect: Annotated[bool, typer.Option("--no-detect", help="Do not look for people.")] = False,
+    models_dir: ModelsDir = DEFAULT_MODELS_DIR,
 ) -> None:
-    """Watch a webcam, a video, an image or the screen in an annotated window."""
+    """Watch a webcam, a video, an image or the screen and box the people in it."""
     _check_options(source, path, camera, monitor, record)
     try:
+        analyze = person_analysis(detect=not no_detect, models_dir=models_dir, asset=PERSON_DETECTOR)
         with ExitStack() as stack:
             frame_source = stack.enter_context(closing(_open_source(source, path, camera, monitor)))
             sinks: list[FrameSink] = []
@@ -77,7 +111,7 @@ def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
                 sinks.append(stack.enter_context(closing(window)))
             if record is not None:
                 sinks.append(stack.enter_context(closing(VideoFileSink(record))))
-            stats = SequentialPipelineRunner().run(frame_source, empty_analysis, frame_sinks=sinks)
+            stats = SequentialPipelineRunner().run(frame_source, analyze, frame_sinks=sinks)
             if window is not None and source is SourceKind.IMAGE:
                 window.hold()
     except VultusError as error:
