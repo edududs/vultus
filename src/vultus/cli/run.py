@@ -1,5 +1,5 @@
 """`vlts run`: open a source, find the people in it, read their faces' expressions, show and/or record it,
-close everything opened (CLI-01, CLI-02, RUN-03..05, WIR-01..07)."""
+write the timeline, close everything opened (CLI-01, CLI-02, RUN-03..05, WIR-01..07, EVT-01..06)."""
 
 import logging
 from collections.abc import Callable, Sequence
@@ -24,6 +24,7 @@ from vultus.face.adapters.yunet import YUNET, YuNetFaceDetector
 from vultus.face.application.ports import ExpressionClassifier, FaceDetector
 from vultus.face.domain import ExpressionSmoother
 from vultus.output.adapters.hardware.window import LiveWindow
+from vultus.output.adapters.jsonl import JsonlEventSink
 from vultus.output.adapters.video import VideoFileSink
 from vultus.output.domain import fourcc_for
 from vultus.runtime.application.analysis import PersonAnalysis, empty_analysis
@@ -36,7 +37,7 @@ from vultus.tracking.adapters.models import PERSON_DETECTOR
 from vultus.tracking.domain import ByteTracker
 
 if TYPE_CHECKING:
-    from vultus.output.application.ports import FrameSink
+    from vultus.output.application.ports import EventSink, FrameSink
     from vultus.tracking.adapters.yolox import YoloxPersonDetector
 
 logger = logging.getLogger(__name__)
@@ -186,6 +187,10 @@ def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
     record: Annotated[
         Path | None, typer.Option(help="Also record the annotated video (.mp4 or .avi).")
     ] = None,
+    events: Annotated[
+        Path | None,
+        typer.Option(help="Also write the timeline: one JSON line per frame (people, faces, expressions)."),
+    ] = None,
     no_window: Annotated[bool, typer.Option("--no-window", help="Do not open the live window.")] = False,
     no_detect: Annotated[bool, typer.Option("--no-detect", help="Do not look for people.")] = False,
     faces: Annotated[bool, typer.Option("--faces/--no-faces", help="Box each person's face.")] = True,
@@ -208,6 +213,7 @@ def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
 ) -> None:
     """Watch a webcam, a video, an image or the screen: box the people in it and read their expressions."""
     _check_options(source, path, camera, monitor, record)
+    _check_events(events)
     try:
         analyze = person_analysis(detect=not no_detect, models_dir=models_dir, asset=PERSON_DETECTOR)
         with ExitStack() as stack:
@@ -224,6 +230,9 @@ def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
                 ),
             )
             analyze = with_faces(analyze, stage)
+            event_sinks: list[EventSink] = []
+            if events is not None:
+                event_sinks.append(stack.enter_context(closing(JsonlEventSink(events))))
             frame_source = stack.enter_context(closing(_open_source(source, path, camera, monitor)))
             sinks: list[FrameSink] = []
             window: LiveWindow | None = None
@@ -233,7 +242,9 @@ def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
                 sinks.append(stack.enter_context(closing(window)))
             if record is not None:
                 sinks.append(stack.enter_context(closing(VideoFileSink(record))))
-            stats = SequentialPipelineRunner().run(frame_source, analyze, frame_sinks=sinks)
+            stats = SequentialPipelineRunner().run(
+                frame_source, analyze, frame_sinks=sinks, event_sinks=event_sinks
+            )
             if window is not None and source is SourceKind.IMAGE:
                 window.hold()
     except VultusError as error:
@@ -273,6 +284,13 @@ def _check_options(
         if not record.parent.is_dir():
             msg = f"directory {record.parent} does not exist"
             raise typer.BadParameter(msg, param_hint="--record")
+
+
+def _check_events(events: Path | None) -> None:
+    """EVT-05: the timeline's directory must exist (exit 2, before anything is opened)."""
+    if events is not None and not events.parent.is_dir():
+        msg = f"directory {events.parent} does not exist"
+        raise typer.BadParameter(msg, param_hint="--events")
 
 
 def _open_source(
