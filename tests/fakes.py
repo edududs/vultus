@@ -21,6 +21,7 @@ from vultus.learning.domain import (
 from vultus.output.domain import SinkSignal
 from vultus.shared.domain import (
     AssetStatus,
+    BoundingBox,
     Expression,
     Frame,
     ModelAsset,
@@ -89,23 +90,36 @@ class ScriptedPersonDetector:
         return self._by_frame.get(frame.index, ())
 
 
-class SequentialTracker:
-    """Numbers this step's detections 1..n, in order. Enough for wiring, not a real tracker."""
+class BoxKeyedTracker:
+    """The same box keeps its ID, a box never seen gets the next one, an ID is never reused (CON-01).
+    Identical boxes in one step are told apart by their order. Enough for wiring and the Tracker contract;
+    no motion."""
+
+    def __init__(self) -> None:
+        self._ids: dict[tuple[BoundingBox, int], int] = {}
 
     def update(self, detections: Sequence[Detection], timestamp: float) -> Sequence[Track]:
         del timestamp
-        return [Track(number, d.box, d.score) for number, d in enumerate(detections, start=1)]
+        tracks: list[Track] = []
+        seen: dict[BoundingBox, int] = {}
+        for detection in detections:
+            occurrence = seen[detection.box] = seen.get(detection.box, -1) + 1
+            key = (detection.box, occurrence)
+            track_id = self._ids.setdefault(key, len(self._ids) + 1)
+            tracks.append(Track(track_id, detection.box, detection.score))
+        return tracks
 
 
 class RecordingTracker:
-    """Numbers detections like `SequentialTracker` and records the timestamp of each update."""
+    """Numbers detections like `BoxKeyedTracker` and records the timestamp of each update."""
 
     def __init__(self) -> None:
         self.timestamps: list[float] = []
+        self._tracker = BoxKeyedTracker()
 
     def update(self, detections: Sequence[Detection], timestamp: float) -> Sequence[Track]:
         self.timestamps.append(timestamp)
-        return SequentialTracker().update(detections, timestamp)
+        return self._tracker.update(detections, timestamp)
 
 
 class ScriptedFaceDetector:

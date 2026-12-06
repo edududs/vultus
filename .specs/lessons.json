@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 13,
+  "next_id": 14,
   "lessons": [
     {
       "id": "L-001",
@@ -228,6 +228,24 @@
       ],
       "created": "2026-12-06T00:42:01Z",
       "last_seen": "2026-12-06T00:42:01Z"
+    },
+    {
+      "id": "L-013",
+      "key": "spec_precision_gap::when a validator accepts a config value specify and test the behaviour at the smallest accepted value so no valid config yields a component that cannot work",
+      "text": "When a validator accepts a config value, specify and test the behaviour at the smallest accepted value, so no valid config yields a component that cannot work.",
+      "signal": "spec_precision_gap",
+      "scope": "domain",
+      "status": "candidate",
+      "features": [
+        "m3-tracking"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "SPG-1 tracking/domain/bytetrack.py:98 (lost_seconds below one frame period drops tracked people) (domain)"
+      ],
+      "created": "2026-12-06T01:56:24Z",
+      "last_seen": "2026-12-06T01:56:24Z"
     }
   ]
 }

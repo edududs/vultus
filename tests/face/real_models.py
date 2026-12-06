@@ -10,7 +10,8 @@ import pytest
 from vultus.shared.adapters.model_files import require_model
 from vultus.shared.domain import Frame, MissingModelError, ModelAsset
 
-MODELS_DIR = Path(__file__).resolve().parents[2] / "models"
+MODELS_DIR = Path(os.environ.get("VLTS_MODELS_DIR") or Path(__file__).resolve().parents[2] / "models")
+"""`VLTS_MODELS_DIR` when set (as `vlts` reads it; a worktree has no `models/`), else the repo's."""
 FACE_IMAGE = "VULTUS_FACE_IMAGE"
 """Path to a local image with one frontal face. Never committed: no images of real people in the repo."""
 

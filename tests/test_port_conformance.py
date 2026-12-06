@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from tests.fakes import (
+    BoxKeyedTracker,
     ConstantExpressionClassifier,
     FixedFaceLandmarker,
     InMemoryLabelledDataset,
@@ -17,7 +18,6 @@ from tests.fakes import (
     RecordingFrameSink,
     ScriptedFaceDetector,
     ScriptedPersonDetector,
-    SequentialTracker,
 )
 from vultus.capture.application.ports import FrameSource
 from vultus.face.application.ports import ExpressionClassifier, FaceDetector, FaceLandmarker
@@ -95,7 +95,7 @@ def test_every_port_has_a_fake_that_implements_it() -> None:
         RecordingFrameSink(),
         RecordingEventSink(),
         ScriptedPersonDetector({}),
-        SequentialTracker(),
+        BoxKeyedTracker(),
         ScriptedFaceDetector({}),
         FixedFaceLandmarker(None),
         ConstantExpressionClassifier(Expression.NEUTRAL),

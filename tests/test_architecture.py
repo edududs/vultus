@@ -22,9 +22,9 @@ CONTEXTS = (SHARED, "capture", "tracking", "face", "learning", ORCHESTRATOR, "ou
 LAYERS = {"domain": ("domain",), "application": ("domain", "application")}
 """Each core layer and the layers of the same context (and of the shared kernel) it may import."""
 CORE_LIBRARIES = frozenset({"numpy"})
-LIBRARY_DOORS: dict[str, frozenset[str]] = {}
-"""Pure-computation libraries the core may use, each through one named module and nowhere else
-(e.g. `scipy` for the tracker's assignment step, M3). Empty in M0."""
+LIBRARY_DOORS: dict[str, frozenset[str]] = {f"{ROOT}.tracking.domain.assignment": frozenset({"scipy"})}
+"""Pure-computation libraries the core may use, each through one named module and nowhere else: `scipy` for
+the tracker's Hungarian assignment (M3)."""
 
 
 # --- Rules ------------------------------------------------------------------------------------------

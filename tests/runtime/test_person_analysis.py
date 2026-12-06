@@ -2,10 +2,9 @@
 
 import numpy as np
 
-from tests.fakes import RecordingTracker, ScriptedPersonDetector
+from tests.fakes import BoxKeyedTracker, RecordingTracker, ScriptedPersonDetector
 from vultus.runtime.application.analysis import PersonAnalysis
 from vultus.shared.domain import BoundingBox, Frame, PersonObservation
-from vultus.tracking.adapters.provisional import PerFrameTracker
 from vultus.tracking.domain import Detection
 
 RIGHT = BoundingBox(400, 10, 500, 300)
@@ -18,16 +17,16 @@ def frame(index: int, timestamp: float) -> Frame:
 
 def test_every_detected_person_is_one_observation_with_the_trackers_id_and_box() -> None:
     detector = ScriptedPersonDetector({7: [Detection(RIGHT, 0.9), Detection(LEFT, 0.8)]})
-    analyze = PersonAnalysis(detector, PerFrameTracker())
+    analyze = PersonAnalysis(detector, BoxKeyedTracker())
 
     scene = analyze(frame(7, 0.25))
 
     assert (scene.frame_index, scene.timestamp) == (7, 0.25)
-    assert set(scene.people) == {PersonObservation(1, LEFT, None), PersonObservation(2, RIGHT, None)}
+    assert set(scene.people) == {PersonObservation(1, RIGHT, None), PersonObservation(2, LEFT, None)}
 
 
 def test_a_frame_without_people_has_none() -> None:
-    analyze = PersonAnalysis(ScriptedPersonDetector({}), PerFrameTracker())
+    analyze = PersonAnalysis(ScriptedPersonDetector({}), BoxKeyedTracker())
 
     assert analyze(frame(0, 0.0)).people == ()
 

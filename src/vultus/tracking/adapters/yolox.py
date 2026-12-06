@@ -62,6 +62,11 @@ class YoloxPersonDetector:
         self._letterbox: Letterbox | None = None
         self._resized = np.empty((0, 0, 3), np.uint8)
 
+    @property
+    def score_threshold(self) -> float:
+        """The lowest score a detection is kept with."""
+        return self._score_threshold
+
     def detect(self, frame: Frame) -> tuple[Detection, ...]:
         letterbox = letterbox_for(frame.width, frame.height, self._side)
         if letterbox != self._letterbox:
@@ -83,7 +88,16 @@ class YoloxPersonDetector:
 
 
 def open_person_detector(
-    models_dir: Path, providers: Sequence[str] = CUDA_FIRST, *, asset: ModelAsset = PERSON_DETECTOR
+    models_dir: Path,
+    providers: Sequence[str] = CUDA_FIRST,
+    *,
+    asset: ModelAsset = PERSON_DETECTOR,
+    score_threshold: float = DEFAULT_SCORE_THRESHOLD,
 ) -> YoloxPersonDetector:
-    """The detector on the pulled, verified model: `MissingModelError` / `CorruptModelError` otherwise."""
-    return YoloxPersonDetector(model_session(asset, models_dir, providers), asset.path_in(models_dir))
+    """The detector on the pulled, verified model, keeping detections from `score_threshold` up:
+    `MissingModelError` / `CorruptModelError` otherwise."""
+    return YoloxPersonDetector(
+        model_session(asset, models_dir, providers),
+        asset.path_in(models_dir),
+        score_threshold=score_threshold,
+    )

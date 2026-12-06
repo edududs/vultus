@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tests.face.real_models import MODELS_DIR, model_file
 from tests.fakes import ScriptedPersonDetector
 from tests.golden import golden_frame
 from tests.onnx_models import end2end_detector, install
@@ -70,9 +71,10 @@ class TestYoloxOnASyntheticModelContract(PersonDetectorContract):
 
 @pytest.mark.heavy
 class TestYoloxOnThePulledModelContract(PersonDetectorContract):
-    """Needs `vlts models pull person-yolox-tiny` (models/)."""
+    """Needs `vlts models pull person-yolox-tiny` (`VLTS_MODELS_DIR`, else models/)."""
 
     @pytest.fixture
     def detector(self, tmp_path: Path) -> PersonDetector:
         del tmp_path
-        return open_person_detector(Path("models"))
+        model_file(PERSON_DETECTOR)  # skips with the pull hint when it is not pulled
+        return open_person_detector(MODELS_DIR)
