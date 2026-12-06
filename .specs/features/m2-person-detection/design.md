@@ -1,7 +1,7 @@
 # M2 — Person Detection & Models Pull Design
 
 **Spec**: `spec.md` · **Brief**: `brief.md` (binding)
-**Status**: Draft (checkpoint 1)
+**Status**: Approved (project master, checkpoint 1, 2026-12-05) — as-built notes inline
 
 Conforms to AD-001..AD-012 with three **proposed amendments** (project master decides, M2 does not edit
 STATE.md): AD-003 guard (shared adapters), AD-005 (CUDA DLLs from NVIDIA wheels via `preload_dlls`), AD-006
@@ -148,11 +148,10 @@ tests/
 - `onnx_runtime.py` (ORT stays inside adapters):
   - `CUDA_FIRST = ("CUDAExecutionProvider", "CPUExecutionProvider")`, `CPU_ONLY`.
   - `OnnxSession(Protocol)` slice: `run`, `get_inputs`, `get_providers`.
-  - `inference_session(path: Path, providers: Sequence[str] = CUDA_FIRST) -> OnnxSession` — once per process
+  - `model_session(asset, models_dir, providers=CUDA_FIRST) -> OnnxSession` (as built: `require_model` + load) — once per process
     `preload_dlls()` when CUDA is requested (`functools.cache`, exceptions → debug log); `SessionOptions.log_severity_level = 3`
     (no ORT spew, GPU-03); a load failure → `CorruptModelError(path)`; when CUDA was asked and
     `get_providers()[0] != "CUDAExecutionProvider"` → one `logging.warning("… running on the CPU")`.
-  - `runtime_summary() -> str` — version + `get_available_providers()` (doctor).
 
 ### tracking.domain (pure, Hypothesis-tested)
 
@@ -190,10 +189,12 @@ tests/
   Pure, injectable cores (L-002): `pull_lines(catalogue, names, files, echo) -> int` (exit code) and
   `list_lines(catalogue, files, models_dir) -> list[str]`; the Typer commands only build `HttpsModelFiles`.
   Unknown name → `typer.BadParameter` (exit 2, MOD-05).
-- `run.py` (+): options `--no-detect`, `--models-dir`. Pure `person_model_state(detect: bool, models_dir) ->
-  Path | str | None` (path to open / warning text / disabled) tested without ORT; the detector is opened inside the
-  `ExitStack` try so `CorruptModelError` → `vlts: error: …`, exit 1 (RUN-05). Missing → `logging.warning` once (RUN-04).
-- `doctor.py` (+): `onnx runtime` line uses `runtime_summary()`; new `models` line (`name status` per catalogue
+- `run.py` (+): options `--no-detect`, `--models-dir`. `person_analysis(*, detect, models_dir, asset, providers)` (as
+  built) returns `empty_analysis` (disabled; or missing model after one `logging.warning`, RUN-04) or a
+  `PersonAnalysis`; called inside the `try` before any source opens, so `CorruptModelError` → `vlts: error: …`,
+  exit 1 (RUN-05). ORT is imported lazily inside it (`vlts --help` stays light, TRN-01). `cli/options.py` holds
+  `INTERRUPTED` and `ModelsDir`.
+- `doctor.py` (+): `onnx runtime` line unchanged (version + built-in providers); new `models` line (`name status` per catalogue
   entry, via `HttpsModelFiles.status`); new `inference` line: active providers of a real session on the person
   model, or `not checked: run: vlts models pull person-yolox-tiny` (GPU-04).
 

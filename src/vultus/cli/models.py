@@ -9,7 +9,7 @@ from typing import Annotated
 
 import typer
 
-from vultus.cli.run import INTERRUPTED
+from vultus.cli.options import INTERRUPTED, ModelsDir
 from vultus.shared.adapters.model_files import DEFAULT_MODELS_DIR, HttpsModelFiles
 from vultus.shared.application.models import PullAction, pull_models
 from vultus.shared.application.ports import ModelFiles
@@ -17,16 +17,6 @@ from vultus.shared.domain import ModelCatalogue, UnknownModelError
 from vultus.tracking.adapters.models import PERSON_DETECTOR
 
 CATALOGUE = ModelCatalogue((PERSON_DETECTOR,))
-
-ModelsDir = Annotated[
-    Path,
-    typer.Option(
-        "--models-dir",
-        envvar="VLTS_MODELS_DIR",
-        help="Where pretrained models live (env VLTS_MODELS_DIR).",
-    ),
-]
-"""A plain alias, not a `type` statement: Typer reads the option only through `Annotated` itself."""
 
 
 def run_pull(

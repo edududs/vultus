@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 6,
+  "next_id": 10,
   "lessons": [
     {
       "id": "L-001",
@@ -11,17 +11,19 @@
       "text": "When the spec gives a worked example (a size, a limit), drive the real adapter call site with an input that triggers it; testing only the pure helper leaves the wiring unpinned.",
       "signal": "surviving_mutant",
       "scope": "adapters",
-      "status": "candidate",
+      "status": "confirmed",
       "features": [
-        "m1-capture"
+        "m1-capture",
+        "m2-person-detection"
       ],
-      "recurrence": 1,
+      "recurrence": 2,
       "harmful": 0,
       "evidence": [
-        "Q14 window.py:81 (adapters)"
+        "Q14 window.py:81 (adapters)",
+        "R17 tracking/adapters/yolox.py:89 (DET-06 path via open_person_detector) (adapters)"
       ],
       "created": "2026-12-05T22:20:44Z",
-      "last_seen": "2026-12-05T22:20:44Z"
+      "last_seen": "2026-12-06T00:25:58Z"
     },
     {
       "id": "L-002",
@@ -29,17 +31,19 @@
       "text": "Extract option-to-behaviour decisions in the CLI composition root into pure, injectable functions and test them, plus one end-to-end wiring test.",
       "signal": "surviving_mutant",
       "scope": "cli",
-      "status": "candidate",
+      "status": "confirmed",
       "features": [
-        "m1-capture"
+        "m1-capture",
+        "m2-person-detection"
       ],
-      "recurrence": 1,
+      "recurrence": 2,
       "harmful": 0,
       "evidence": [
-        "M1 validation P01-P06 (cli)"
+        "M1 validation P01-P06 (cli)",
+        "M13 cli/models.py:61 (MOD-08); M14 cli/run.py:107 (RUN-04) (cli)"
       ],
       "created": "2026-12-05T22:20:44Z",
-      "last_seen": "2026-12-05T22:20:44Z"
+      "last_seen": "2026-12-06T00:07:58Z"
     },
     {
       "id": "L-003",
@@ -94,6 +98,78 @@
       ],
       "created": "2026-12-05T22:20:45Z",
       "last_seen": "2026-12-05T22:20:45Z"
+    },
+    {
+      "id": "L-006",
+      "key": "ac_gap::when an ac lists several facts an error message must carry assert each of them not only the shared suffix",
+      "text": "When an AC lists several facts an error message must carry, assert each of them, not only the shared suffix.",
+      "signal": "ac_gap",
+      "scope": "adapters",
+      "status": "candidate",
+      "features": [
+        "m2-person-detection"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "DET-06 tracking/adapters/yolox.py:49 (adapters)"
+      ],
+      "created": "2026-12-06T00:07:58Z",
+      "last_seen": "2026-12-06T00:07:58Z"
+    },
+    {
+      "id": "L-007",
+      "key": "surviving_mutant::fast tests must not depend on files in the working directory such as pulled models point them at a tmp directory so the kill holds on a clean clone",
+      "text": "Fast tests must not depend on files in the working directory such as pulled models; point them at a tmp directory so the kill holds on a clean clone.",
+      "signal": "surviving_mutant",
+      "scope": "tests",
+      "status": "candidate",
+      "features": [
+        "m2-person-detection"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M14 cli/run.py:107; test_cli_run.py:51 depends on ./models (tests)"
+      ],
+      "created": "2026-12-06T00:07:59Z",
+      "last_seen": "2026-12-06T00:07:59Z"
+    },
+    {
+      "id": "L-008",
+      "key": "surviving_mutant::when the spec requires a side effect such as a logged warning assert it at the call site with caplog testing only the pure text builder leaves the emission unpinned",
+      "text": "When the spec requires a side effect such as a logged warning, assert it at the call site with caplog; testing only the pure text builder leaves the emission unpinned.",
+      "signal": "surviving_mutant",
+      "scope": "adapters",
+      "status": "candidate",
+      "features": [
+        "m2-person-detection"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M11 shared/adapters/onnx_runtime.py:99 (GPU-03) (adapters)"
+      ],
+      "created": "2026-12-06T00:07:59Z",
+      "last_seen": "2026-12-06T00:07:59Z"
+    },
+    {
+      "id": "L-009",
+      "key": "surviving_mutant::test a threshold at its exact boundary value not only just below it",
+      "text": "Test a threshold at its exact boundary value, not only just below it.",
+      "signal": "surviving_mutant",
+      "scope": "domain",
+      "status": "candidate",
+      "features": [
+        "m2-person-detection"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M07 tracking/domain/postprocess.py:34 (DET-03) (domain)"
+      ],
+      "created": "2026-12-06T00:07:59Z",
+      "last_seen": "2026-12-06T00:07:59Z"
     }
   ]
 }
