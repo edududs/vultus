@@ -22,7 +22,7 @@
 - **Status**: active
 
 ### AD-003
-- **Decision**: DDD + hexagonal, context-first (`shared, capture, tracking, face, learning, runtime, output, cli`), each `domain/application/adapters`. Ports are `typing.Protocol`. Manual composition root in `cli/` (no DI container). An architecture test enforces import rules; any context's adapters may import `vultus.shared.adapters` (shared infra: downloads, ORT session), other cross-context adapter imports stay forbidden (amended by M2).
+- **Decision**: DDD + hexagonal, context-first (`shared, capture, tracking, face, learning, runtime, output, cli`), each `domain/application/adapters`. Ports are `typing.Protocol`. Manual composition root in `cli/` (no DI container). An architecture test enforces import rules; any context's adapters may import `vultus.shared.adapters` (shared infra: downloads, ORT session), other cross-context adapter imports stay forbidden (amended by M2). `LIBRARY_DOORS`: `tracking.domain.assignment` → `scipy` (Hungarian; M3).
 - **Reason**: Swappable vendors (1 adapter + config), testable core; ~10 ports don't justify a container.
 - **Trade-off**: More files than a flat script.
 - **Scope**: `src/vultus/**`
@@ -46,7 +46,7 @@
 - **Status**: active
 
 ### AD-006
-- **Decision**: Stack per stage — person: YOLOX-tiny ONNX via an own thin ORT adapter (amended by M2: rtmlib returns no scores, is untyped, unverified downloads; later RTMPose); tracking: own ByteTrack; face: YuNet (`cv2.FaceDetectorYN`); landmarks: MediaPipe Face Landmarker; expression: own CNN; screen: `mss` + `WDA_EXCLUDEFROMCAPTURE` on our window.
+- **Decision**: Stack per stage — person: YOLOX-tiny ONNX via an own thin ORT adapter (amended by M2: rtmlib returns no scores, is untyped, unverified downloads; later RTMPose); tracking: own ByteTrack (time-based Kalman/lost buffer, reports the matched detection box, IDs assigned at confirmation); face: YuNet (`cv2.FaceDetectorYN`); landmarks: MediaPipe Face Landmarker; expression: own CNN; screen: `mss` + `WDA_EXCLUDEFROMCAPTURE` on our window.
 - **Reason**: Permissive, ONNX-friendly, fast on a 4050; own tracker is small and property-testable.
 - **Trade-off**: Maintain own tracker.
 - **Scope**: adapters of `capture`, `tracking`, `face`
