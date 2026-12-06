@@ -29,10 +29,11 @@ from vultus.runtime.application.sequential import SequentialPipelineRunner
 from vultus.shared.adapters.model_files import DEFAULT_MODELS_DIR, require_model
 from vultus.shared.domain import Frame, MissingModelError, ModelAsset, SceneAnalysis, VultusError
 from vultus.tracking.adapters.models import PERSON_DETECTOR
-from vultus.tracking.adapters.provisional import PerFrameTracker
+from vultus.tracking.domain import ByteTracker
 
 if TYPE_CHECKING:
     from vultus.output.application.ports import FrameSink
+    from vultus.tracking.adapters.yolox import YoloxPersonDetector
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +59,20 @@ def window_options(source: SourceKind) -> WindowOptions:
     return WindowOptions(exclude_from_capture=source is SourceKind.SCREEN, paced=source is SourceKind.VIDEO)
 
 
+def tracked_people(
+    models_dir: Path, providers: Sequence[str], asset: ModelAsset
+) -> tuple["YoloxPersonDetector", ByteTracker]:
+    """The detector and the tracker `vlts run` pairs (RUN-06, RUN-07): YOLOX keeps the low-score people
+    ByteTrack's second stage needs, from the tracker's own low threshold — one value, in `ByteTrackConfig`."""
+    from vultus.tracking.adapters.yolox import open_person_detector  # noqa: PLC0415 - loads ONNX Runtime
+
+    tracker = ByteTracker()
+    detector = open_person_detector(
+        models_dir, providers, asset=asset, score_threshold=tracker.config.low_threshold
+    )
+    return detector, tracker
+
+
 def person_analysis(
     *,
     detect: bool,
@@ -73,14 +88,13 @@ def person_analysis(
         return empty_analysis
     # ONNX Runtime loads only when detection runs: `vlts --help` stays light (TRN-01)
     from vultus.shared.adapters.onnx_runtime import CUDA_FIRST  # noqa: PLC0415
-    from vultus.tracking.adapters.yolox import open_person_detector  # noqa: PLC0415
 
     try:
-        detector = open_person_detector(models_dir, providers or CUDA_FIRST, asset=asset)
+        detector, tracker = tracked_people(models_dir, providers or CUDA_FIRST, asset)
     except MissingModelError as error:
         logger.warning("person detection is off: %s", error)
         return empty_analysis
-    return PersonAnalysis(detector, PerFrameTracker())
+    return PersonAnalysis(detector, tracker)
 
 
 def open_face_detector(path: Path) -> FaceDetector:

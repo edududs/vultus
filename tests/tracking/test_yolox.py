@@ -149,3 +149,21 @@ def test_opening_a_model_with_dynamic_input_axes_names_its_file(tmp_path: Path) 
     message = str(caught.value)
     assert str(PERSON_DETECTOR.path_in(tmp_path)) in message  # DET-06: the file actually opened
     assert message.endswith("run: vlts models pull person-yolox-tiny")
+
+
+def test_the_score_threshold_defaults_to_one_half_and_is_kept_as_given(tmp_path: Path) -> None:
+    model = end2end_detector(416, np.zeros((0, 5), np.float32), np.zeros(0, np.int64))
+    asset = install(PERSON_DETECTOR, tmp_path, model)
+
+    assert open_person_detector(tmp_path, CPU_ONLY, asset=asset).score_threshold == 0.5
+    assert open_person_detector(tmp_path, CPU_ONLY, asset=asset, score_threshold=0.1).score_threshold == 0.1
+
+
+def test_a_lowered_threshold_keeps_the_rows_from_it_up(tmp_path: Path) -> None:
+    rows = [[0, 0, 100, 100, 0.3], [200, 0, 300, 100, 0.1], [300, 0, 400, 100, 0.09]]
+    model = end2end_detector(416, np.array(rows, np.float32), np.zeros(3, np.int64))
+    asset = install(PERSON_DETECTOR, tmp_path, model)
+
+    found = open_person_detector(tmp_path, CPU_ONLY, asset=asset, score_threshold=0.1).detect(frame(416, 416))
+
+    assert [round(d.score, 6) for d in found] == [0.3, 0.1]

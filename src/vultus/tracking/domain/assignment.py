@@ -6,7 +6,6 @@ from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.optimize import linear_sum_assignment
 
 from vultus.shared.domain import InvalidValueError
 
@@ -35,6 +34,9 @@ def match(iou: NDArray[np.float64], min_iou: float) -> Matching:
     if iou.ndim != _MATRIX:
         msg = f"expected a rows x columns IoU matrix, got shape {iou.shape}"
         raise InvalidValueError(msg)
+    # scipy.optimize takes ~0.6 s to import: only a tracking run pays it, `vlts --help` stays light (TRN-01)
+    from scipy.optimize import linear_sum_assignment  # noqa: PLC0415
+
     rows, columns = iou.shape
     valid = iou >= min_iou
     cost = np.where(valid, 1.0 - iou, float(min(rows, columns) + 1))

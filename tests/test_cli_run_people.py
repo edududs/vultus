@@ -13,12 +13,13 @@ from tests.golden import golden_frame
 from tests.onnx_models import end2end_detector, install
 from vultus.cli import run as run_module
 from vultus.cli.app import app
-from vultus.cli.run import person_analysis
+from vultus.cli.run import person_analysis, tracked_people
 from vultus.output.domain import track_colour
 from vultus.runtime.application.analysis import empty_analysis
 from vultus.shared.adapters.onnx_runtime import CPU_ONLY
 from vultus.shared.domain import BoundingBox, CorruptModelError, Frame, ModelAsset, PersonObservation
 from vultus.tracking.adapters.models import PERSON_DETECTOR
+from vultus.tracking.domain import ByteTrackConfig
 
 runner = CliRunner()
 HINT = "run: vlts models pull person-yolox-tiny"
@@ -28,8 +29,8 @@ BOX = BoundingBox(100, 60, 150, 110)
 BACKGROUND = 32
 
 
-def synthetic_person_model(models_dir: Path) -> ModelAsset:
-    model = end2end_detector(416, np.array([ROW], np.float32), np.zeros(1, np.int64))
+def synthetic_person_model(models_dir: Path, score: float = 0.9) -> ModelAsset:
+    model = end2end_detector(416, np.array([[*ROW[:4], score]], np.float32), np.zeros(1, np.int64))
     return install(PERSON_DETECTOR, models_dir, model)
 
 
@@ -153,3 +154,36 @@ def test_vlts_run_no_detect_never_opens_the_model(
     assert result.exit_code == 0, result.output
     assert result.stdout.startswith("frames: 30  ")
     assert caplog.records == []
+
+
+def test_vlts_run_tracks_with_bytetrack_fed_from_its_low_threshold(tmp_path: Path) -> None:
+    detector, tracker = tracked_people(tmp_path, CPU_ONLY, synthetic_person_model(tmp_path))
+
+    assert tracker.config == ByteTrackConfig()  # RUN-06
+    assert detector.score_threshold == tracker.config.low_threshold == 0.1  # RUN-07: one source
+
+
+@pytest.mark.parametrize(("score", "drawn"), [(0.9, True), (0.3, False)])
+def test_vlts_run_on_an_image_boxes_a_confident_person_at_once_and_never_a_low_score_one(
+    golden_image: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    score: float,
+    drawn: bool,  # noqa: FBT001 - pytest parameter
+) -> None:
+    models = tmp_path / "models"
+    monkeypatch.setattr(run_module, "PERSON_DETECTOR", synthetic_person_model(models, score))
+    record = tmp_path / "out.avi"
+
+    result = runner.invoke(
+        app,
+        ["run", "--source", "image", "--path", str(golden_image), "--no-window", "--record", str(record),
+         "--models-dir", str(models)],
+    )  # fmt: skip
+
+    assert result.exit_code == 0, result.output
+    edge = first_recorded_frame(record)[110, 125].astype(int)  # bottom edge of the person's box, mid-way
+    if drawn:  # RUN-08: the image's only frame is the tracker's first step
+        assert np.all(np.abs(edge - np.array(track_colour(1))) < 60), edge
+    else:
+        assert np.all(np.abs(edge - BACKGROUND) < 20), edge
