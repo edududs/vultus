@@ -11,9 +11,9 @@ flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimin
 ---
 
 **Design**: `.specs/features/m4-face/design.md`
-**Status**: In progress — T1–T7 committed (9902024, 6d54dc2, cba04b7, 71e0ef8, 41d4a1c, a5db365, bbea6af; plus
-cf510a5 catalogue entries pulled forward from T8 at the project master's request); T8 waits for M2's `vlts run`
-wiring on `main`. Originally: 8 tasks, one batch → executed inline by the milestone master; T8 waits for M2 on
+**Status**: T1–T8 committed (9902024, 6d54dc2, cba04b7, 71e0ef8, 41d4a1c, a5db365, bbea6af; plus cf510a5
+catalogue entries pulled forward from T8 at the project master's request; Verifier fixes 45d59b0, cb985e0; T8 after
+merging M2 at b729e27). The webcam check needs a human. Originally: 8 tasks, one batch → executed inline by the milestone master; T8 waits for M2 on
 `main`; Verifier = fresh sub-agent.
 
 ---
@@ -157,11 +157,13 @@ subprocess test.
 (RUN-04).
 **Depends on**: T4, T5, T6, T7, M2 on `main` · **Requirement**: RUN-01..05
 **Done when**:
-- [ ] pure decision functions tested (L-002) + one end-to-end `CliRunner` test with fakes; missing model → warning with the
+- [x] pure decision functions tested (L-002) + one end-to-end `CliRunner` test with fakes; missing model → warning with the
       pull hint, stage skipped; corrupt → exit 1 before the source opens; `--no-faces` loads no face model; landmarks
       only with `--landmarks`
-- [ ] manual: `vlts run --source webcam` shows box + landmarks on a face; latency measured (YuNet/frame, landmarks/face)
-- [ ] `uv run poe check && uv run poe coverage && uv run poe heavy` exit 0
+- [ ] manual: `vlts run --source webcam` shows box + landmarks on a face (needs a person at the camera); checked
+      instead with `--source image --landmarks` on a real photo; latency measured (YuNet 5.2–5.4 ms/frame,
+      landmarks 10.1–11.0 ms/face at 720p)
+- [x] `uv run poe check && uv run poe coverage && uv run poe heavy` exit 0 (737 fast, 95.9 %, 69 heavy)
 **Tests**: integration · **Gate**: build
 **Commit**: `feat(cli): show faces and landmarks in vlts run`
 

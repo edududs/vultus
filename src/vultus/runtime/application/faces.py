@@ -1,10 +1,11 @@
 """The face stage: each person's face and, optionally, its landmarks (SCN-02)."""
 
+from collections.abc import Callable
 from dataclasses import replace
 
 from vultus.face.application.ports import FaceDetector, FaceLandmarker
 from vultus.face.domain import Face, associate
-from vultus.shared.domain import FaceObservation, Frame, PersonObservation
+from vultus.shared.domain import FaceObservation, Frame, PersonObservation, SceneAnalysis
 
 
 class FaceStage:
@@ -33,3 +34,17 @@ class FaceStage:
     def _observe(self, frame: Frame, face: Face) -> FaceObservation:
         fitted = None if self._landmarker is None else self._landmarker.landmarks(frame, face)
         return FaceObservation(face.box, None, None if fitted is None else fitted.points)
+
+
+def with_faces(
+    analyze: Callable[[Frame], SceneAnalysis], stage: FaceStage | None
+) -> Callable[[Frame], SceneAnalysis]:
+    """`analyze`, then the face stage over the people it found (RUN-01); `analyze` itself without a stage."""
+    if stage is None:
+        return analyze
+
+    def analyze_with_faces(frame: Frame) -> SceneAnalysis:
+        scene = analyze(frame)
+        return replace(scene, people=stage.attach(frame, scene.people))
+
+    return analyze_with_faces

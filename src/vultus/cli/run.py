@@ -17,12 +17,16 @@ from vultus.capture.adapters.image import ImageFileSource
 from vultus.capture.adapters.video import VideoFileSource
 from vultus.capture.application.ports import FrameSource
 from vultus.cli.options import INTERRUPTED, ModelsDir
+from vultus.face.adapters.landmarks import FACE_LANDMARKER, CroppingFaceLandmarker, mediapipe_landmarker
+from vultus.face.adapters.yunet import YUNET, YuNetFaceDetector
+from vultus.face.application.ports import FaceDetector
 from vultus.output.adapters.hardware.window import LiveWindow
 from vultus.output.adapters.video import VideoFileSink
 from vultus.output.domain import fourcc_for
 from vultus.runtime.application.analysis import PersonAnalysis, empty_analysis
+from vultus.runtime.application.faces import FaceStage, with_faces
 from vultus.runtime.application.sequential import SequentialPipelineRunner
-from vultus.shared.adapters.model_files import DEFAULT_MODELS_DIR
+from vultus.shared.adapters.model_files import DEFAULT_MODELS_DIR, require_model
 from vultus.shared.domain import Frame, MissingModelError, ModelAsset, SceneAnalysis, VultusError
 from vultus.tracking.adapters.models import PERSON_DETECTOR
 from vultus.tracking.adapters.provisional import PerFrameTracker
@@ -79,6 +83,40 @@ def person_analysis(
     return PersonAnalysis(detector, PerFrameTracker())
 
 
+def open_face_detector(path: Path) -> FaceDetector:
+    """YuNet on its verified model file: the seam tests replace."""
+    return YuNetFaceDetector.from_model(path)
+
+
+def open_face_landmarker(path: Path) -> CroppingFaceLandmarker:
+    """MediaPipe on its verified `.task` file (imported only now, MDL-04): the seam tests replace."""
+    return mediapipe_landmarker(path)
+
+
+def face_stage(
+    *, faces: bool, landmarks: bool, people: bool, models_dir: Path, stack: ExitStack
+) -> FaceStage | None:
+    """The face stage `vlts run` adds after the people (RUN-01..04): none with `--no-faces` or without people
+    to give faces to; none, after one warning, when YuNet is missing; faces without landmarks, after one
+    warning, when `--landmarks` is asked for and the landmarker is missing. A corrupt model raises
+    `CorruptModelError` (exit 1). The landmarker is closed with `stack`."""
+    if not (faces and people):
+        return None
+    try:
+        detector = open_face_detector(require_model(YUNET, models_dir))
+    except MissingModelError as error:
+        logger.warning("face detection is off: %s", error)
+        return None
+    if not landmarks:
+        return FaceStage(detector, None)
+    try:
+        path = require_model(FACE_LANDMARKER, models_dir)
+    except MissingModelError as error:
+        logger.warning("face landmarks are off: %s", error)
+        return FaceStage(detector, None)
+    return FaceStage(detector, stack.enter_context(closing(open_face_landmarker(path))))
+
+
 def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
     *,
     source: Annotated[SourceKind, typer.Option(help="Where frames come from.")],
@@ -95,6 +133,10 @@ def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
     ] = None,
     no_window: Annotated[bool, typer.Option("--no-window", help="Do not open the live window.")] = False,
     no_detect: Annotated[bool, typer.Option("--no-detect", help="Do not look for people.")] = False,
+    faces: Annotated[bool, typer.Option("--faces/--no-faces", help="Box each person's face.")] = True,
+    landmarks: Annotated[
+        bool, typer.Option("--landmarks", help="Also fit face landmarks (MediaPipe, slower).")
+    ] = False,
     models_dir: ModelsDir = DEFAULT_MODELS_DIR,
 ) -> None:
     """Watch a webcam, a video, an image or the screen and box the people in it."""
@@ -102,6 +144,14 @@ def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
     try:
         analyze = person_analysis(detect=not no_detect, models_dir=models_dir, asset=PERSON_DETECTOR)
         with ExitStack() as stack:
+            stage = face_stage(
+                faces=faces,
+                landmarks=landmarks,
+                people=analyze is not empty_analysis,
+                models_dir=models_dir,
+                stack=stack,
+            )
+            analyze = with_faces(analyze, stage)
             frame_source = stack.enter_context(closing(_open_source(source, path, camera, monitor)))
             sinks: list[FrameSink] = []
             window: LiveWindow | None = None
@@ -120,7 +170,8 @@ def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter
     except KeyboardInterrupt:
         typer.echo("interrupted", err=True)
         raise typer.Exit(INTERRUPTED) from None
-    typer.echo(f"frames: {stats.frames}  fps: {stats.fps:.1f}")
+    dropped = "" if stage is None else f"  faces dropped: {stage.dropped_faces}"
+    typer.echo(f"frames: {stats.frames}  fps: {stats.fps:.1f}{dropped}")
 
 
 def _check_options(

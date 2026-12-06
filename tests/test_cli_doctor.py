@@ -23,6 +23,7 @@ from vultus.cli.doctor import (
     onnx_runtime_status,
     report,
 )
+from vultus.cli.models import CATALOGUE
 from vultus.output.adapters.hardware.capture_exclusion import exclusion_support
 from vultus.shared.adapters.onnx_runtime import CPU_ONLY, model_session
 from vultus.shared.domain import AssetStatus, ModelAsset, ModelCatalogue
@@ -104,7 +105,8 @@ def test_vlts_doctor_reports_this_machine_and_exits_0() -> None:
         " at (0, 0) primary" in lines["monitors"]
     )  # ...the one at the origin, as Windows defines the primary
     assert lines["capture exclusion"] == "available"
-    assert lines["models"] == "person-yolox-tiny present"  # needs `vlts models pull` (heavy prerequisite)
+    # needs `vlts models pull` (heavy prerequisite): every catalogued model, not only the person detector
+    assert lines["models"] == ", ".join(f"{name} present" for name in CATALOGUE.names)
     assert lines["inference"].startswith("CUDAExecutionProvider")  # GPU-04: CUDA really loads on the 4050
     assert not any(value.startswith("error:") for value in lines.values())
 
