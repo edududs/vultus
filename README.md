@@ -146,6 +146,30 @@ uv run vlts evaluate --model models/expression/ferplus-cnn.onnx
 - Reference run (defaults, seed 0, RTX 4050 6 GB, ~10 min, ~1.9 GB VRAM): FER+ test accuracy 0.874,
   balanced accuracy 0.779 — recall is weakest on the rare classes (disgust 0.50 on 18 faces, fear 0.60).
 
+## Collect your own expression data
+
+FER+ is not your webcam, your light or your face. `vlts collect` records a **take**: a guided pass over the
+seven expressions (5 s to get ready, then for each a 3 s cue and 10 s of capture) under conditions you name
+with tags. Your faces are kept only every so often (≥ 0.25 s apart and visibly changed), each as a generous
+crop (2.5 × the face box, ≤ 256 px, PNG) plus a JSON sidecar with YuNet's box and keypoints, so any crop or
+alignment can be re-applied later.
+
+```console
+uv run vlts collect --tag glasses --tag near --tag day     # one take, ~1.5 min; q or Esc discards it
+uv run vlts collect --tag no-glasses --tag far --tag lamp --camera 1
+uv run vlts collect --tag dry --expression happy --video dry.mp4   # a short take from a recorded video
+uv run vlts collect list                                   # takes x tags x faces per expression
+```
+
+- Takes accumulate under `--root` (default `data/collect`, ignored by git): `<root>/<YYYYMMDD-HHMMSS>/` holds
+  `take.json` (tags, camera, resolution, settings, counts) and `<expression>/<NNNN>.png|json`. A new take
+  never overwrites one (`-2`, `-3`… on the same second).
+- A take is written to `<root>/.staging/` and moved into place only when it completes; stopping it (`q`,
+  Esc, closing the window, Ctrl+C) or losing the camera deletes it. `list` reports leftovers of a hard kill.
+- Tag both sides of a condition (`glasses` / `no-glasses`, `near` / `far`, `day` / `lamp`): the split by take
+  holds out takes that cover each tag, and reports break accuracy down by tag.
+- During capture, go from subtle to strong and move your head a little; for neutral, keep a relaxed face.
+
 ## Development
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.13.

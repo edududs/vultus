@@ -92,16 +92,16 @@ rows/totals/abandoned/broken), registered in `cli/app.py`; README "Collect your 
 **Where**: as listed + `tests/learning/test_takes.py`, `tests/test_cli_collect.py`
 **Depends on**: T2 · **Requirement**: TAK-01..05, COL-01, COL-05..08, LST-01, LST-04, LST-05
 **Done when**:
-- [ ] Writer on a tmp root: stored square = `pixel_square(FaceCropPolicy(2.5).crop_box(box))`; files per TAK-01, `take.json` last + rename (TAK-02), collision ids `-2`/`-3`
+- [x] Writer on a tmp root: stored square = `pixel_square(FaceCropPolicy(2.5).crop_box(box))`; files per TAK-01, `take.json` last + rename (TAK-02), collision ids `-2`/`-3`
       against staged and final (TAK-04), `discard` removes staging and is idempotent
-- [ ] CLI with seams (fake source/detector/display): complete take → exit 0 + id printed; user stop → exit 0
+- [x] CLI with seams (fake source/detector/display): complete take → exit 0 + id printed; user stop → exit 0
       `take discarded`; Ctrl-C → 130; zero faces → exit 1; bad tag → exit 2 before the source opens; YuNet
       missing → exit 1 with the pull hint; nothing left in `.staging` in every discard case
-- [ ] `list`: rows sorted, totals, abandoned staging and broken folders reported, empty root message
-- [ ] `vlts --help` probe still green; Full gate passes
-- [ ] `--expression` limits the plan; `--video` replaces the camera (CLI test with a stand-in video)
-- [ ] Dry take: synthetic video of a sample portrait (scratchpad), `--expression happy`, scratch root; `list` output
-- [ ] **Checkpoint 2**: owner command + dry-take `list` output sent to `vultus-master`
+- [x] `list`: rows sorted, totals, abandoned staging and broken folders reported, empty root message
+- [x] `vlts --help` probe still green; Full gate passes (1075 passed, coverage 96.3 %)
+- [x] `--expression` limits the plan; `--video` replaces the camera (CLI test with a stand-in video)
+- [x] Dry take: synthetic video of a sample portrait (scratchpad), `--expression happy`, scratch root; `list` output
+- [x] **Checkpoint 2**: owner command + dry-take `list` output sent to `vultus-master`
 **Tests**: unit + integration · **Gate**: full · **Commit**: `feat(cli): vlts collect records tagged expression takes`
 
 ### T4: Split by take, coverage, collected dataset
