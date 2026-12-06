@@ -137,3 +137,19 @@ def test_vlts_run_with_a_corrupt_model_exits_1_with_the_pull_hint(golden_video: 
     assert result.exit_code == 1
     assert result.stderr.startswith("vlts: error: model person-yolox-tiny")
     assert HINT in result.stderr
+
+
+def test_vlts_run_no_detect_never_opens_the_model(
+    golden_video: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    corrupt_person_model(tmp_path)  # opening it would exit 1
+
+    result = runner.invoke(
+        app,
+        ["run", "--source", "video", "--path", str(golden_video), "--no-window", "--no-detect",
+         "--models-dir", str(tmp_path)],
+    )  # fmt: skip
+
+    assert result.exit_code == 0, result.output
+    assert result.stdout.startswith("frames: 30  ")
+    assert caplog.records == []
