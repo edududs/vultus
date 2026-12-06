@@ -48,8 +48,8 @@ def test_a_pixel_square_has_the_rounded_side_and_stays_centred(cx: float, cy: fl
     square = pixel_square(BoundingBox(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2))
 
     assert square.side == max(1, round(side))
-    assert abs(square.x + square.side / 2 - cx) <= 0.5
-    assert abs(square.y + square.side / 2 - cy) <= 0.5
+    assert abs(square.x + square.side / 2 - cx) <= 0.5 + 1e-9  # half a pixel, plus the box's float error
+    assert abs(square.y + square.side / 2 - cy) <= 0.5 + 1e-9
 
 
 def test_a_pixel_square_takes_the_longer_side_of_its_box() -> None:
