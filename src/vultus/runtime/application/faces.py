@@ -1,20 +1,29 @@
-"""The face stage: each person's face and, optionally, its landmarks (SCN-02)."""
+"""The face stage: each person's face and, optionally, its landmarks (SCN-02) and expression (WIR-01)."""
 
 from collections.abc import Callable
 from dataclasses import replace
 
 from vultus.face.application.ports import FaceDetector, FaceLandmarker
 from vultus.face.domain import Face, associate
-from vultus.shared.domain import FaceObservation, Frame, PersonObservation, SceneAnalysis
+from vultus.shared.domain import ExpressionReading, FaceObservation, Frame, PersonObservation, SceneAnalysis
+
+from .expressions import ExpressionReader
 
 
 class FaceStage:
-    """Finds the faces in a frame once, gives each to at most one person and fits landmarks to those faces
-    only. Faces nobody got are dropped and counted in `dropped_faces`, a running total."""
+    """Finds the faces in a frame once, gives each to at most one person and fits landmarks to, and reads the
+    expression of, those faces only. Faces nobody got are dropped and counted in `dropped_faces`, a running
+    total."""
 
-    def __init__(self, detector: FaceDetector, landmarker: FaceLandmarker | None) -> None:
+    def __init__(
+        self,
+        detector: FaceDetector,
+        landmarker: FaceLandmarker | None,
+        reader: ExpressionReader | None = None,
+    ) -> None:
         self._detector = detector
         self._landmarker = landmarker
+        self._reader = reader
         self._dropped = 0
 
     @property
@@ -26,14 +35,27 @@ class FaceStage:
         faces = list(self._detector.detect(frame))
         assignment = associate([person.box for person in people], [face.box for face in faces])
         self._dropped += assignment.dropped
+        assigned = [
+            (person.track_id, faces[index])
+            for person, index in zip(people, assignment.faces, strict=True)
+            if index is not None
+        ]
+        readings: dict[int, ExpressionReading] = {}
+        if self._reader is not None:
+            readings = self._reader.read(frame, assigned, {person.track_id for person in people})
         return tuple(
-            replace(person, face=None if index is None else self._observe(frame, faces[index]))
+            replace(
+                person,
+                face=None
+                if index is None
+                else self._observe(frame, faces[index], readings.get(person.track_id)),
+            )
             for person, index in zip(people, assignment.faces, strict=True)
         )
 
-    def _observe(self, frame: Frame, face: Face) -> FaceObservation:
+    def _observe(self, frame: Frame, face: Face, reading: ExpressionReading | None) -> FaceObservation:
         fitted = None if self._landmarker is None else self._landmarker.landmarks(frame, face)
-        return FaceObservation(face.box, None, None if fitted is None else fitted.points)
+        return FaceObservation(face.box, reading, None if fitted is None else fitted.points)
 
 
 def with_faces(

@@ -196,6 +196,28 @@ class ConstantExpressionClassifier:
         return [self._prediction for _ in faces]
 
 
+def one_hot(expression: Expression) -> ExpressionPrediction:
+    scores = np.zeros(len(Expression), dtype=np.float32)
+    scores[tuple(Expression).index(expression)] = 1.0
+    return ExpressionPrediction(scores)
+
+
+class ScriptedExpressionClassifier:
+    """Reads each face as the expression scripted for its box (neutral otherwise); keeps each call's faces.
+    `extra` predictions are appended to each answer: a classifier that breaks its contract."""
+
+    def __init__(self, by_box: Mapping[BoundingBox, Expression], *, extra: int = 0) -> None:
+        self._by_box = by_box
+        self._extra = extra
+        self.calls: list[list[Face]] = []
+
+    def classify(self, frame: Frame, faces: Sequence[Face]) -> Sequence[ExpressionPrediction]:
+        del frame
+        self.calls.append(list(faces))
+        answer = [one_hot(self._by_box.get(face.box, Expression.NEUTRAL)) for face in faces]
+        return answer + [one_hot(Expression.NEUTRAL)] * self._extra
+
+
 class InMemoryLabelledDataset:
     """A dataset over a list of samples."""
 
