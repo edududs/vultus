@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 
 from vultus.shared.adapters.onnx_runtime import CUDA_FIRST, OnnxSession, model_session
-from vultus.shared.domain import CorruptModelError, Frame, pull_hint
+from vultus.shared.domain import CorruptModelError, Frame, ModelAsset, pull_hint
 from vultus.tracking.domain import Detection, Letterbox, detections_from, letterbox_for
 
 from .models import PERSON_DETECTOR
@@ -39,16 +39,18 @@ def _square_side(shape: Sequence[int | str | None]) -> int | None:
 
 
 class YoloxPersonDetector:
-    """`PersonDetector` over a session on the YOLOX end2end model."""
+    """`PersonDetector` over a session on the YOLOX end2end model at `model_path` (named in its errors)."""
 
-    def __init__(self, session: OnnxSession, *, score_threshold: float = DEFAULT_SCORE_THRESHOLD) -> None:
+    def __init__(
+        self, session: OnnxSession, model_path: Path, *, score_threshold: float = DEFAULT_SCORE_THRESHOLD
+    ) -> None:
         inputs = session.get_inputs()
         side = _square_side(inputs[0].shape) if len(inputs) == 1 else None
         if side is None:
             shapes = [list(model_input.shape) for model_input in inputs]
             msg = (
-                f"the person model takes {shapes}, expected one static 1x3xSxS input; "
-                f"{pull_hint(PERSON_DETECTOR.name)}"
+                f"model {PERSON_DETECTOR.name} at {model_path} takes {shapes}, expected one static "
+                f"1x3xSxS input; {pull_hint(PERSON_DETECTOR.name)}"
             )
             raise CorruptModelError(msg)
         self._session = session
@@ -80,6 +82,8 @@ class YoloxPersonDetector:
         return detections_from(rows, classes, letterbox, self._score_threshold)
 
 
-def open_person_detector(models_dir: Path, providers: tuple[str, ...] = CUDA_FIRST) -> YoloxPersonDetector:
+def open_person_detector(
+    models_dir: Path, providers: Sequence[str] = CUDA_FIRST, *, asset: ModelAsset = PERSON_DETECTOR
+) -> YoloxPersonDetector:
     """The detector on the pulled, verified model: `MissingModelError` / `CorruptModelError` otherwise."""
-    return YoloxPersonDetector(model_session(PERSON_DETECTOR, models_dir, providers))
+    return YoloxPersonDetector(model_session(asset, models_dir, providers), asset.path_in(models_dir))

@@ -9,12 +9,13 @@ import pytest
 from numpy.typing import NDArray
 
 from tests.onnx_models import end2end_detector, install
-from vultus.shared.adapters.onnx_runtime import CPU_ONLY, OnnxInput, model_session
+from vultus.shared.adapters.onnx_runtime import CPU_ONLY, OnnxInput
 from vultus.shared.domain import CorruptModelError, Frame, MissingModelError
 from vultus.tracking.adapters.models import PERSON_DETECTOR
 from vultus.tracking.adapters.yolox import YoloxPersonDetector, open_person_detector
 
 PAD = 114
+MODEL = PERSON_DETECTOR.path_in(Path("models"))
 
 
 def frame(width: int, height: int, bgr: tuple[int, int, int] = (10, 20, 30)) -> Frame:
@@ -52,7 +53,7 @@ class RecordingSession:
 
 def synthetic_detector(tmp_path: Path, rows: list[list[float]], labels: list[int]) -> YoloxPersonDetector:
     model = end2end_detector(416, np.array(rows, np.float32), np.array(labels, np.int64))
-    return YoloxPersonDetector(model_session(install(PERSON_DETECTOR, tmp_path, model), tmp_path, CPU_ONLY))
+    return open_person_detector(tmp_path, CPU_ONLY, asset=install(PERSON_DETECTOR, tmp_path, model))
 
 
 def test_boxes_come_back_in_frame_pixels_for_each_frame_size(tmp_path: Path) -> None:
@@ -85,7 +86,7 @@ def test_a_frame_with_nobody_gives_no_detection(tmp_path: Path) -> None:
 def test_the_model_sees_the_bgr_frame_top_left_on_grey_padding() -> None:
     session = RecordingSession()
 
-    YoloxPersonDetector(session).detect(frame(1280, 720, bgr=(10, 20, 30)))
+    YoloxPersonDetector(session, MODEL).detect(frame(1280, 720, bgr=(10, 20, 30)))
 
     [tensor] = session.feeds
     assert tensor.shape == (1, 3, 416, 416)
@@ -97,7 +98,7 @@ def test_the_model_sees_the_bgr_frame_top_left_on_grey_padding() -> None:
 def test_a_portrait_frame_is_padded_on_the_right() -> None:
     session = RecordingSession()
 
-    YoloxPersonDetector(session).detect(frame(720, 1280, bgr=(1, 2, 3)))
+    YoloxPersonDetector(session, MODEL).detect(frame(720, 1280, bgr=(1, 2, 3)))
 
     tensor = session.feeds[0][0]
     assert np.all(tensor[0, :, :234] == 1)
@@ -106,7 +107,7 @@ def test_a_portrait_frame_is_padded_on_the_right() -> None:
 
 def test_the_input_buffer_is_reused_and_repainted_when_the_frame_size_changes() -> None:
     session = RecordingSession()
-    detector = YoloxPersonDetector(session)
+    detector = YoloxPersonDetector(session, MODEL)
 
     detector.detect(frame(1280, 720, bgr=(5, 5, 5)))
     detector.detect(frame(1280, 720, bgr=(6, 6, 6)))
@@ -125,9 +126,11 @@ def test_a_model_without_a_static_square_input_is_refused_with_the_pull_hint(
     shape: tuple[int | str, ...],
 ) -> None:
     with pytest.raises(CorruptModelError) as caught:
-        YoloxPersonDetector(RecordingSession(shape))
+        YoloxPersonDetector(RecordingSession(shape), MODEL)
 
-    assert str(caught.value).endswith("run: vlts models pull person-yolox-tiny")
+    message = str(caught.value)
+    assert message.startswith(f"model person-yolox-tiny at {MODEL} takes ")  # DET-06: names the file
+    assert message.endswith("run: vlts models pull person-yolox-tiny")
 
 
 def test_opening_without_the_model_says_how_to_pull_it(tmp_path: Path) -> None:

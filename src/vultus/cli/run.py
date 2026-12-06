@@ -68,19 +68,15 @@ def person_analysis(
     if not detect:
         return empty_analysis
     # ONNX Runtime loads only when detection runs: `vlts --help` stays light (TRN-01)
-    from vultus.shared.adapters.onnx_runtime import model_session  # noqa: PLC0415
-    from vultus.tracking.adapters.yolox import YoloxPersonDetector  # noqa: PLC0415
+    from vultus.shared.adapters.onnx_runtime import CUDA_FIRST  # noqa: PLC0415
+    from vultus.tracking.adapters.yolox import open_person_detector  # noqa: PLC0415
 
     try:
-        session = (
-            model_session(asset, models_dir)
-            if providers is None
-            else model_session(asset, models_dir, providers)
-        )
+        detector = open_person_detector(models_dir, providers or CUDA_FIRST, asset=asset)
     except MissingModelError as error:
         logger.warning("person detection is off: %s", error)
         return empty_analysis
-    return PersonAnalysis(YoloxPersonDetector(session), PerFrameTracker())
+    return PersonAnalysis(detector, PerFrameTracker())
 
 
 def run(  # noqa: PLR0913 - Typer maps each command-line option to one parameter

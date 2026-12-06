@@ -8,10 +8,10 @@ import pytest
 from tests.fakes import ScriptedPersonDetector
 from tests.golden import golden_frame
 from tests.onnx_models import end2end_detector, install
-from vultus.shared.adapters.onnx_runtime import CPU_ONLY, model_session
+from vultus.shared.adapters.onnx_runtime import CPU_ONLY
 from vultus.shared.domain import BoundingBox, Frame
 from vultus.tracking.adapters.models import PERSON_DETECTOR
-from vultus.tracking.adapters.yolox import YoloxPersonDetector, open_person_detector
+from vultus.tracking.adapters.yolox import open_person_detector
 from vultus.tracking.application.ports import PersonDetector
 from vultus.tracking.domain import Detection
 
@@ -65,8 +65,7 @@ class TestYoloxOnASyntheticModelContract(PersonDetectorContract):
     @pytest.fixture
     def detector(self, tmp_path: Path) -> PersonDetector:
         model = end2end_detector(416, SCRIPTED, np.zeros(3, np.int64))
-        asset = install(PERSON_DETECTOR, tmp_path, model)
-        return YoloxPersonDetector(model_session(asset, tmp_path, CPU_ONLY))
+        return open_person_detector(tmp_path, CPU_ONLY, asset=install(PERSON_DETECTOR, tmp_path, model))
 
 
 @pytest.mark.heavy
