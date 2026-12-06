@@ -203,8 +203,30 @@ uv run vlts calibrate --model models/expression/ferplus-own.onnx --out models/ex
 
 ### Results on the owner's takes
 
-_To be filled in from `vlts compare` once the owner's takes are recorded: v0.1.0 → best crop → + calibration →
-fine-tuned → fine-tuned + recalibrated, owner-test balanced accuracy and FER+ test accuracy per row._
+Session A (9 takes, 2 352 faces, all daylight; split seed 0). Test is 2 takes, 529 faces: `105823` (far,
+no glasses) and `110125` (near, glasses, another camera angle with other light and background). FER+ test has
+3 137 faces. "Fine-tuned" is the v0.1.0 recipe (60 epochs, seed 0) retrained on FER+ train plus the 5 train
+takes, which are repeated ×5.
+
+| Row | Model | Crop | T | Owner-test BA | FER+ test acc | Δ FER+ | Guardrail |
+|---|---|---|---|---|---|---|---|
+| v0.1.0 | `ferplus-cnn` | 1.25, unaligned | — | 0.414 | 0.8738 | — | |
+| best crop | `r4-crop10` | 1.0, unaligned | — | 0.484 | 0.8738 | +0.00 pp | |
+| + calibration | `r4-crop10-cal` | 1.0, unaligned | 1.741 | 0.590 | 0.8030 | −7.08 pp | **fails** |
+| fine-tuned | `r4-ft` | 1.0, unaligned | — | **0.860** | **0.8840** | +1.02 pp | |
+| fine-tuned + recalibrated | `r4-ft-cal` | 1.0, unaligned | 0.853 | 0.824 | 0.8821 | +0.83 pp | |
+
+- **Best crop:** the study picked scale 1.0, unaligned (validation BA 0.418, against 0.323 at v0.1.0's 1.25).
+  Scale 1.0 is the edge of the grid, so a tighter crop might do better still.
+- **Calibration on v0.1.0:** it moves predictions away from neutral and helps on your takes, but it costs FER+
+  7 points, which fails the guardrail.
+- **Fine-tuning** is what helps: +45 points of owner-test BA with no FER+ loss.
+- **Recalibrating the fine-tuned model** gains on validation (0.890 → 0.895) and loses on test, which looks
+  like overfitting to two validation takes.
+- **Per take:** `r4-ft` scores 0.917 on `105823` and 0.805 on the other-angle take `110125` (domain shift).
+- **Face size:** all but 4 test faces are 128 px or more, so the size breakdown says nothing yet.
+- **Rounding:** the v0.1.0 row uses the half-up crop rounding (AD-013), at most 1 px from v0.1.0's own on exact
+  ties.
 
 ## Development
 

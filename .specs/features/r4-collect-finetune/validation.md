@@ -174,3 +174,16 @@ After the loop:
 - **Mutants:** 24 of 24 killed.
 - **Gates:** `poe check` 1212 passed; coverage 97.04 %; heavy 74 passed, 2 skipped (unchanged).
 
+## CMP-04: the experiment (session A)
+
+CMP-04 is now run. The five rows, in the required order, are in the README section "Results on the owner's
+takes".
+- The last row's calibration (T 0.853) was fitted on the validation takes with `r4-ft`'s own outputs. It is
+  not the calibration of `r4-crop10-cal` (T 1.741).
+- Each calibrated row shows its T and b.
+- `+ calibration` is flagged by the guardrail (−7.08 pp). The other rows are within 2 pp.
+- CMP-04 status: **COVERED (session A)**.
+- Remaining limits:
+  - the 2 test takes carry disjoint tag sets, so the per-tag columns are per-take;
+  - there are no faces under 128 px and no lamp takes (session B).
+
