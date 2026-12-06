@@ -52,8 +52,9 @@ Only the tracker object (and the detector's threshold) changes in `cli/run.py`.
 
 ```
 0. refuse a non-finite timestamp or one < previous (InvalidValueError); elapsed = timestamp − previous (0 first)
-1. expiry              : drop every track unseen for more than lost_seconds (timestamp − last_seen > 1.0 s) —
-                         before association, so a frame gap > 1 s cannot revive anyone (TRK-04)
+1. expiry              : drop every LOST track unseen for more than lost_seconds (timestamp − last_seen > 1.0 s)
+                         — before association, so it cannot be revived (TRK-04); a track seen on the last step
+                         never expires here, whatever the frame gap (SPG-1 fix)
 2. predict every live track (tentative, confirmed, lost) by `elapsed`
 3. split detections: high = score > 0.5 · low = 0.1 < score ≤ 0.5 · rest ignored
 4. first association   : (confirmed ∪ lost) × high, min IoU 0.2  → confirmed: update · lost: update + re-found

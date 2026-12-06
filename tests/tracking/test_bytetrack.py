@@ -185,11 +185,18 @@ def test_a_person_unseen_for_exactly_the_buffer_keeps_the_id_and_longer_does_not
     assert again == (Track(1 if same_id else 2, A, 0.9),)
 
 
-def test_a_frame_gap_longer_than_the_buffer_forgets_even_a_tracked_person() -> None:
-    tracker = confirmed_at_a()
+def test_a_stall_longer_than_the_buffer_keeps_a_person_tracked_up_to_it() -> None:
+    tracker = confirmed_at_a()  # no frame for 1.5 s, but the person was seen on the last one
 
-    assert tracker.update([Detection(A, 0.9)], 1.5) == ()
-    assert tracker.update([Detection(A, 0.9)], 1.5 + FRAME) == (Track(2, A, 0.9),)
+    assert tracker.update([Detection(A, 0.9)], 1.5) == (Track(1, A, 0.9),)
+
+
+def test_with_no_buffer_a_person_seen_every_step_is_followed_and_one_missed_step_forgets_them() -> None:
+    tracker = ByteTracker(ByteTrackConfig(lost_seconds=0.0))
+    at_a = [Detection(A, 0.9)]
+
+    assert run(tracker, [at_a] * 5) == [[1]] * 5
+    assert run(tracker, [[], at_a, at_a], start=5 * FRAME) == [[], [], [2]]
 
 
 def test_tracks_report_this_steps_detection_sorted_by_id() -> None:

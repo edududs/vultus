@@ -95,7 +95,7 @@ class ByteTracker:
             raise InvalidValueError(msg)
         elapsed = 0.0 if self._time is None else timestamp - self._time
         self._time = timestamp
-        self._keep([t for t, track in enumerate(self._tracks) if timestamp - track.last_seen <= self._lost])
+        self._keep([t for t, track in enumerate(self._tracks) if not self._expired(track, timestamp)])
         self._motion = predict(self._motion, elapsed)
 
         matched = self._apply(self._associate(detections), detections, timestamp)
@@ -109,9 +109,11 @@ class ByteTracker:
         ]
         return tuple(sorted(reported, key=lambda track: track.track_id))
 
-    @property
-    def _lost(self) -> float:
-        return self._config.lost_seconds
+    def _expired(self, track: _Track, timestamp: float) -> bool:
+        """A lost track unseen for more than `lost_seconds` is forgotten before association, so it cannot
+        come back (TRK-04). Only lost tracks expire: one seen on the last step survives any frame gap
+        (NFR-02), and a buffer of 0 still follows a person detected on every step."""
+        return track.phase is _Phase.LOST and timestamp - track.last_seen > self._config.lost_seconds
 
     def _associate(self, detections: Sequence[Detection]) -> dict[int, int]:
         """Track index → detection index, by ByteTrack's three stages."""

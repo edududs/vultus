@@ -176,6 +176,9 @@ so that a moving person's next box is predicted for association.
 ## Edge Cases
 
 - WHEN `update` gets no detections THEN tracked people become lost (kept for 1.0 s) and nothing is returned.
+- WHEN no frame arrives for longer than the buffer (a stall) THEN a person seen on the last frame SHALL keep their
+  ID if matched: only tracks that missed a step (lost) expire. _Added after the Verifier's SPG-1._
+- WHEN `lost_seconds = 0` THEN a person detected on every step SHALL keep their ID; one missed step forgets them.
 - WHEN `update` gets a timestamp earlier than the previous one THEN it SHALL raise `InvalidValueError`; the same
   timestamp twice SHALL be accepted (prediction by 0).
 - WHEN a lost track's prediction degenerates (non-positive height or aspect ratio after a long drift) THEN its IoU

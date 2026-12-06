@@ -187,3 +187,26 @@ def test_vlts_run_on_an_image_boxes_a_confident_person_at_once_and_never_a_low_s
         assert np.all(np.abs(edge - np.array(track_colour(1))) < 60), edge
     else:
         assert np.all(np.abs(edge - BACKGROUND) < 20), edge
+
+
+def test_vlts_run_on_a_video_never_boxes_a_low_score_person(
+    golden_video: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    models = tmp_path / "models"
+    monkeypatch.setattr(run_module, "PERSON_DETECTOR", synthetic_person_model(models, 0.3))
+    record = tmp_path / "out.avi"
+
+    result = runner.invoke(
+        app,
+        ["run", "--source", "video", "--path", str(golden_video), "--no-window", "--record", str(record),
+         "--models-dir", str(models)],
+    )  # fmt: skip
+
+    assert result.exit_code == 0, result.output
+    capture = cv2.VideoCapture(str(record))
+    edges: list[np.ndarray] = []
+    while (read := capture.read())[0]:
+        edges.append(np.asarray(read[1])[110, 125].astype(int))
+    capture.release()
+    assert len(edges) == 30  # RUN-08: on no frame of the video
+    assert all(np.all(np.abs(edge - BACKGROUND) < 20) for edge in edges)
