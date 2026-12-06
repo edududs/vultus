@@ -58,3 +58,17 @@ def test_each_command_exists_and_lists_every_option_shown(args: list[str]) -> No
     assert result.exit_code == 0, result.output
     for option in options:
         assert re.search(rf"{re.escape(option)}\b", result.output), f"vlts {' '.join(words)} has no {option}"
+
+
+def test_the_readme_says_expression_never_emotion_outside_its_ad_001_notes() -> None:
+    """AD-001: the README says emotion or feeling only where it says Vultus does not read them."""
+    text = README.read_text(encoding="utf-8")
+    note = re.compile(
+        r"## Expression, not feeling\n.*?(?=\n## )|- \*\*Expression is not feeling\*\*[^\n]*", re.DOTALL
+    )
+    notes = note.findall(text)
+
+    assert (
+        len(notes) == 2
+    )  # the intro section and the limits bullet: the guard would pass vacuously without them
+    assert not re.search(r"emotion|feel|sentiment", note.sub("", text), re.IGNORECASE)
