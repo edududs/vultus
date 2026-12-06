@@ -136,3 +136,16 @@ def test_a_model_without_a_static_square_input_is_refused_with_the_pull_hint(
 def test_opening_without_the_model_says_how_to_pull_it(tmp_path: Path) -> None:
     with pytest.raises(MissingModelError):
         open_person_detector(tmp_path)
+
+
+def test_opening_a_model_with_dynamic_input_axes_names_its_file(tmp_path: Path) -> None:
+    model = end2end_detector(
+        416, np.zeros((0, 5), np.float32), np.zeros(0, np.int64), input_shape=(1, 3, "height", "width")
+    )
+
+    with pytest.raises(CorruptModelError) as caught:
+        open_person_detector(tmp_path, CPU_ONLY, asset=install(PERSON_DETECTOR, tmp_path, model))
+
+    message = str(caught.value)
+    assert str(PERSON_DETECTOR.path_in(tmp_path)) in message  # DET-06: the file actually opened
+    assert message.endswith("run: vlts models pull person-yolox-tiny")
