@@ -88,11 +88,11 @@
 ### AD-011
 - **Decision**: Process: a **project master** session owns PROJECT/STATE and validates; each milestone gets its own **milestone master** chat that runs tlc-spec-driven (design → tasks → execute → verifier) and spawns its own sub-agents; checkpoints = design+tasks approval and post-Verifier review (via SendMessage). Parallel lanes use git worktrees. One Conventional Commit per task; only the project master pushes (authorized). The owner is asked only genuinely new, non-deducible questions. Continuity via `## Handoff
 
-- **Feature**: M0, M1, M2, M5 merged (main). Lanes: A `m3-tracking` (`../vultus-m3`); C `m4-face` (`../vultus-m4`, T8 wiring then checkpoint 2)
-- **Phase / Task**: M3 kickoff; M4 T8
-- **Completed**: M0, M1, M2 (YOLOX-tiny 11.8 ms @720p CUDA), M5 (FER+ test acc 0.874)
+- **Feature**: M0, M1, M2, M4, M5 merged (main). Lanes: A `m3-tracking` (`../vultus-m3`); B `m6-expression` (`../vultus-m6`, wiring waits for M3)
+- **Phase / Task**: M3 + M6 Specify
+- **Completed**: M0, M1, M2 (YOLOX-tiny 11.8 ms @720p CUDA), M4 (YuNet 5.3 ms/frame, landmarks 10.5 ms/face CPU), M5 (FER+ test acc 0.874)
 - **In-progress**: none in this session
-- **Next step**: M4 checkpoint 2 → merge; M3 checkpoints; then M6 (expression in pipeline + JSONL) after M3+M4
+- **Next step**: M3/M6 checkpoints; merge M3 → tell M6 to wire; merge M6 → tag v0.1.0 (MVP); then refinements R1..R7
 - **Blockers**: none
 - **Deferred**: iou clamp is dead code (kept as guard); M6 may add `ExpressionPrediction → ExpressionReading` helper; `vlts doctor` camera probe prints an OpenCV `[WARN] can't capture by index` on stderr (cosmetic); DPI scaling ≠ 100 % untested (documented in M1)
 - **Uncommitted files**: none
