@@ -98,8 +98,7 @@ def test_vlts_doctor_reports_this_machine_and_exits_0() -> None:
     lines = {line[:LABEL_WIDTH].strip(): line[LABEL_WIDTH:] for line in result.stdout.splitlines()}
     assert set(lines) == {label for label, _ in (*PROBES, *model_probes(Path("models")))}
     assert lines["cameras"].startswith("0 (")
-    assert "1: " in lines["monitors"]
-    assert "2: " in lines["monitors"]
+    assert "1: " in lines["monitors"]  # however many are plugged in, the first is listed
     assert lines["monitors"].count(" primary") == 1  # DOC-03: exactly one primary monitor...
     assert (
         " at (0, 0) primary" in lines["monitors"]
