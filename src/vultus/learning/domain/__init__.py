@@ -42,6 +42,19 @@ from .model_card import (
 )
 from .sample import LabelledSample
 from .split import class_weights, stratified_holdout
+from .take_split import (
+    MIN_FACES_PER_EXPRESSION,
+    MIN_TAKES,
+    MIN_TAKES_TO_TRAIN,
+    Role,
+    TagCoverage,
+    TakeKey,
+    TakeSplit,
+    missing,
+    split_takes,
+    tag_coverage,
+    take_rank,
+)
 from .training import EpochReport, TrainingConfig, TrainingSummary, is_better
 
 __all__ = [
@@ -50,6 +63,9 @@ __all__ = [
     "CLASS_NAMES",
     "CUE_HINTS",
     "FERPLUS_COLUMNS",
+    "MIN_FACES_PER_EXPRESSION",
+    "MIN_TAKES",
+    "MIN_TAKES_TO_TRAIN",
     "MODEL_SIDE",
     "STORED_MAX_SIDE",
     "STORED_SCALE",
@@ -71,9 +87,13 @@ __all__ = [
     "Phase",
     "PhaseKind",
     "PlanSettings",
+    "Role",
     "SamplerSettings",
     "SparseSampler",
+    "TagCoverage",
+    "TakeKey",
     "TakeMeta",
+    "TakeSplit",
     "TakeSummary",
     "TrainingConfig",
     "TrainingProvenance",
@@ -85,9 +105,13 @@ __all__ = [
     "is_better",
     "luma",
     "majority_label",
+    "missing",
     "normalise_tags",
+    "split_takes",
     "stored_side_for",
     "stratified_holdout",
+    "tag_coverage",
     "take_counts",
+    "take_rank",
     "thumbnail",
 ]

@@ -1,4 +1,4 @@
-"""TAK-01..04, LST-04: takes on disk — staged, moved into place when finished, discarded without a trace."""
+"""TAK-01..04, LST-04, TSP-04: takes on disk — staged, moved into place when finished, discarded unseen."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -8,8 +8,15 @@ import cv2
 import numpy as np
 import pytest
 
+from tests.fakes import MeanCropper
 from vultus.face.domain import pixel_square, replicate_crop
-from vultus.learning.adapters.takes import STAGING, TAKE_FILE, TakeFolderWriter, read_takes
+from vultus.learning.adapters.takes import (
+    STAGING,
+    TAKE_FILE,
+    CollectedDataset,
+    TakeFolderWriter,
+    read_takes,
+)
 from vultus.learning.application.errors import DatasetError
 from vultus.learning.domain import (
     FaceCropPolicy,
@@ -212,3 +219,41 @@ def test_reading_faces_names_a_broken_sidecar_or_a_missing_image(tmp_path: Path)
     (stored.folder / "happy" / "0001.json").write_text('{"expression": "happy"}', encoding="utf-8")
     with pytest.raises(DatasetError, match=r"0001\.json: sidecar field\.keypoints is missing"):
         stored.faces()
+
+
+# --- CollectedDataset (TSP-04) ----------------------------------------------------------------------
+
+
+def test_collected_faces_become_labelled_samples_through_the_cropper(tmp_path: Path) -> None:
+    take = writer(tmp_path, tags=("far",))
+    box = BoundingBox(300, 200, 360, 280)
+    for expression in (Expression.SAD, Expression.HAPPY, Expression.SAD):
+        take.add(Frame(0, 0.0, image()), kept(expression, box))
+    take.finish(SUMMARY)
+    stored = read_takes(tmp_path).takes
+    cropper = MeanCropper(side=48)
+
+    dataset = CollectedDataset(stored, cropper)
+
+    assert len(dataset) == 3
+    assert dataset.classes == (Expression.HAPPY, Expression.SAD)
+    labels = [dataset[i].label for i in range(3)]
+    assert labels == [Expression.HAPPY, Expression.SAD, Expression.SAD]  # `tuple(Expression)` order
+    first = read_png(stored[0].folder / "happy" / "0001.png")
+    assert dataset[0].image.shape == (48, 48)
+    assert int(dataset[0].image[0, 0]) == round(float(first.mean()))
+    assert cropper.boxes[-1] == stored[0].faces()[0].sidecar.box  # crop-space box, not the frame's
+    assert (dataset.take_of(2), dataset.tags_of(2)) == ("20261206-153012", ("far",))
+    assert dataset.face_px_of(0) == 80.0
+    with pytest.raises(IndexError):
+        dataset[3]
+
+
+def test_an_undecodable_image_is_a_dataset_error(tmp_path: Path) -> None:
+    take = writer(tmp_path)
+    take.add(Frame(0, 0.0, image()), kept(Expression.HAPPY, BoundingBox(300, 200, 360, 280)))
+    take.finish(SUMMARY)
+    stored = read_takes(tmp_path).takes
+    (stored[0].folder / "happy" / "0001.png").write_bytes(b"not a png")
+    with pytest.raises(DatasetError, match="cannot decode"):
+        CollectedDataset(stored, MeanCropper())[0]

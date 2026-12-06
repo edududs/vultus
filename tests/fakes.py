@@ -488,3 +488,19 @@ class ScriptedCueDisplay:
 
     def close(self) -> None:
         self.closed = True
+
+
+class MeanCropper:
+    """A `FaceCropper` that returns a `side x side` grey image of the input's mean value and records the
+    boxes it was asked about."""
+
+    def __init__(self, side: int = 48) -> None:
+        self.boxes: list[BoundingBox] = []
+        self._side = side
+
+    def crop(
+        self, image: NDArray[np.uint8], box: BoundingBox, keypoints: NDArray[np.float32]
+    ) -> NDArray[np.uint8]:
+        del keypoints
+        self.boxes.append(box)
+        return np.full((self._side, self._side), round(float(image.mean())), dtype=np.uint8)

@@ -138,9 +138,12 @@ know which conditions still need takes.
 
 1. **TSP-01** Every take SHALL be in exactly one of test, validation, train; WHEN fewer than 3 takes exist
    THEN it SHALL refuse (`need at least 3 takes, have N`).
-2. **TSP-02** For each tag present in ≥ 2 takes (rarest first, then by name), WHEN no test take has it yet THEN
-   the lowest-rank take with it SHALL join test; test SHALL hold ≥ 1 take (lowest rank if empty).
-3. **TSP-03** Then, from the remaining takes, for each tag present in ≥ 3 takes the same rule fills
+2. **TSP-02** While some tag present in ≥ 2 takes has no test take yet, take the rarest such tag (then by
+   name) and add to test the take with it that carries the most such tags, the lowest rank on ties; test
+   SHALL hold ≥ 1 take (lowest rank if no tag qualifies). Covering several tags with one take keeps takes
+   for validation and train: on the protocol's 8 takes (glasses/no-glasses × near/far × 2, one light) every
+   role covers every tag for any seed.
+3. **TSP-03** Then, among the takes not in test, the same rule over the tags present in ≥ 2 of them fills
    validation; validation SHALL hold ≥ 1 take; the rest is train, which SHALL keep ≥ 1 take (else refuse).
 4. **TSP-04** The result SHALL depend only on the set of (id, tags) and the seed — not on input order.
 5. **TSP-05** Faces of one take SHALL never appear in two roles.

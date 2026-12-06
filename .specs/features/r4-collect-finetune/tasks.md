@@ -105,18 +105,19 @@ rows/totals/abandoned/broken), registered in `cli/app.py`; README "Collect your 
 **Tests**: unit + integration · **Gate**: full · **Commit**: `feat(cli): vlts collect records tagged expression takes`
 
 ### T4: Split by take, coverage, collected dataset
-**What**: `learning/domain/takes.py` (`TakeKey`, `TakeSplit`, `take_rank`, `split_takes`, `coverage`);
+**What**: `learning/domain/take_split.py` (`TakeKey`, `TakeSplit`, `take_rank`, `split_takes`, `tag_coverage`, `missing`);
 `FaceCropper` port; `CollectedDataset` (+ `tags_of`, `face_px_of`, `take_of`); `list` gains per-tag counts,
 split roles and the missing list.
 **Where**: as listed + `tests/learning/test_take_split.py`, `tests/learning/test_takes.py`, `tests/test_cli_collect.py`
 **Depends on**: T3 · **Requirement**: TSP-01..05, LST-02, LST-03
 **Done when**:
-- [ ] Hypothesis: partition; every tag in ≥ 2 takes covered by test, in ≥ 3 by validation (boundaries 1/2/3
+- [x] Hypothesis: partition; every tag in ≥ 2 takes covered by test, every tag on ≥ 2 non-test takes by validation (boundaries 1/2/3
       takes, L-009); permutation-invariant; seed changes it; train non-empty or refused
-- [ ] Worked example: 8 takes over glasses/no-glasses × near/far × day/lamp → expected roles asserted
-- [ ] `CollectedDataset` with a recording cropper: order (take, expression, NNNN), labels, tags; unreadable
+- [x] Worked example: the protocol's 8 takes (glasses/no-glasses × near/far × 2) → every role covers every tag, 20 seeds
+      (it caught the first greedy cover starving train of `far`; TSP-02 now prefers the take covering most tags)
+- [x] `CollectedDataset` with a recording cropper: order (take, expression, NNNN), labels, tags; unreadable
       PNG → `DatasetError` naming the file
-- [ ] Quick gate passes
+- [x] Quick gate passes
 **Tests**: unit · **Gate**: quick · **Commit**: `feat(learning): split own takes by take with condition coverage`
 
 ### T5: One face-crop function, eye-line alignment, card v2

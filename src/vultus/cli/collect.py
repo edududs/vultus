@@ -25,10 +25,17 @@ from vultus.learning.application.errors import DatasetError
 from vultus.learning.domain import (
     CollectPlan,
     PlanSettings,
+    Role,
     SamplerSettings,
     SparseSampler,
+    TakeKey,
+    TakeMeta,
+    TakeSplit,
     canonical_order,
+    missing,
     normalise_tags,
+    split_takes,
+    tag_coverage,
 )
 from vultus.output.adapters.hardware.cue_window import CueWindow
 from vultus.output.application.ports import CueDisplay
@@ -240,39 +247,68 @@ def _settings(  # noqa: PLR0913 - one parameter per option
 
 
 @collect_app.command("list")
-def list_takes(root: Root = DEFAULT_ROOT) -> None:
-    """Takes x tags x faces per expression, plus abandoned or unreadable folders."""
+def list_takes(
+    root: Root = DEFAULT_ROOT,
+    split_seed: Annotated[int, typer.Option(min=0, help="Seed of the split by take.")] = 0,
+) -> None:
+    """Takes x tags x faces per expression, the split by take, and what is still missing."""
     try:
-        typer.echo(takes_report(root, read_takes(root)))
+        typer.echo(takes_report(root, read_takes(root), split_seed))
     except DatasetError as error:
         typer.echo(f"vlts: error: {error}", err=True)
         raise typer.Exit(1) from error
 
 
-def takes_report(root: Path, listing: TakeListing) -> str:
-    """LST-01, LST-04, LST-05: one row per complete take, a totals row, then what is wrong."""
+def split_of(metas: list[TakeMeta], seed: int) -> TakeSplit | str:
+    """The split by take, or why there is none yet."""
+    try:
+        return split_takes((TakeKey(meta.id, meta.tags) for meta in metas), seed)
+    except InvalidValueError as error:
+        return str(error)
+
+
+def takes_report(root: Path, listing: TakeListing, seed: int = 0) -> str:
+    """LST-01..05: one row per complete take with its split role, totals, faces per tag, the split, what is
+    missing, then abandoned or unreadable folders."""
     names = [expression.value for expression in Expression]
+    metas = [take.meta for take in listing.takes]
+    split = split_of(metas, seed)
     lines: list[str] = []
     if not listing.takes:
         lines.append(f"no complete take in {root}")
     else:
-        header = f"{'take':<18} {'tags':<28} {'face px':>7} " + " ".join(f"{n[:7]:>7}" for n in names)
-        lines += [header + f" {'total':>6}", "-" * (len(header) + 7)]
-        totals = [0] * len(names)
+        counts = " ".join(f"{n[:7]:>7}" for n in names)
+        header = f"{'take':<18} {'tags':<28} {'face px':>7} {counts} {'total':>6}  role"
+        lines += [header, "-" * len(header)]
         for take in listing.takes:
             sizes = [face.sidecar.face_px for face in take.faces()]
             median = f"{statistics.median(sizes):.0f}" if sizes else "-"
+            role = split.role_of(take.meta.id).value if isinstance(split, TakeSplit) else "-"
             lines.append(
                 f"{take.meta.id:<18} {','.join(take.meta.tags) or '-':<28} {median:>7} "
                 + " ".join(f"{count:>7}" for count in take.meta.counts)
-                + f" {take.meta.faces:>6}"
+                + f" {take.meta.faces:>6}  {role}"
             )
-            totals = [a + b for a, b in zip(totals, take.meta.counts, strict=True)]
+        totals = [sum(meta.counts[i] for meta in metas) for i in range(len(names))]
         lines.append(
-            f"{f'{len(listing.takes)} takes':<18} {'':<28} {'':>7} "
+            f"{f'{len(metas)} takes':<18} {'':<28} {'':>7} "
             + " ".join(f"{count:>7}" for count in totals)
             + f" {sum(totals):>6}"
         )
+        lines += ["", f"{'tag':<18} {'takes':>5} {counts} {'total':>6}"]
+        lines += [
+            f"{cover.tag:<18} {cover.takes:>5} "
+            + " ".join(f"{count:>7}" for count in cover.faces)
+            + f" {sum(cover.faces):>6}"
+            for cover in tag_coverage(metas)
+        ]
+        lines.append("")
+        if isinstance(split, TakeSplit):
+            roles = "; ".join(f"{role.value} {', '.join(split.ids(role))}" for role in Role)
+            lines.append(f"split (seed {seed}): {roles}")
+        else:
+            lines.append(f"split (seed {seed}): none yet - {split}")
+        lines += [f"missing: {item}" for item in missing(metas)]
     if listing.abandoned:
         lines.append(
             f"abandoned, ignored (unfinished; safe to remove from {root / STAGING}): "

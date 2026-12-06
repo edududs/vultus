@@ -7,21 +7,24 @@ so a reader never sees half a take; an unfinished take is deleted (`discard`) or
 
 import json
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 import cv2
 import numpy as np
+from numpy.typing import NDArray
 
 from vultus.face.domain import pixel_square, replicate_crop
 from vultus.learning.application.errors import DatasetError
+from vultus.learning.application.ports import FaceCropper
 from vultus.learning.domain import (
     STORED_SCALE,
     FaceCropPolicy,
     FaceSidecar,
     KeptFace,
+    LabelledSample,
     TakeMeta,
     TakeSummary,
     face_sidecar,
@@ -243,3 +246,48 @@ def _read_sidecar(path: Path) -> FaceSidecar:
     except InvalidValueError as error:
         msg = f"{path}: {error}"
         raise DatasetError(msg) from error
+
+
+class CollectedDataset:
+    """The faces of some takes as labelled model inputs, prepared by `cropper` from the stored crops; files
+    are listed once, in take order then `StoredTake.faces` order (a `LabelledDataset`)."""
+
+    def __init__(self, takes: Sequence[StoredTake], cropper: FaceCropper) -> None:
+        self._faces = [(take.meta, face) for take in takes for face in take.faces()]
+        self._cropper = cropper
+        present = {face.sidecar.expression for _, face in self._faces}
+        self._classes = tuple(expression for expression in Expression if expression in present)
+
+    def __len__(self) -> int:
+        return len(self._faces)
+
+    def __getitem__(self, index: int) -> LabelledSample:
+        if not 0 <= index < len(self._faces):
+            msg = f"index {index} outside [0, {len(self._faces)})"
+            raise IndexError(msg)
+        _, face = self._faces[index]
+        image = _read_image(face.image)
+        pixels = self._cropper.crop(image, face.sidecar.box, face.sidecar.keypoints)
+        return LabelledSample(pixels, face.sidecar.expression)
+
+    @property
+    def classes(self) -> tuple[Expression, ...]:
+        return self._classes
+
+    def take_of(self, index: int) -> str:
+        return self._faces[index][0].id
+
+    def tags_of(self, index: int) -> tuple[str, ...]:
+        return self._faces[index][0].tags
+
+    def face_px_of(self, index: int) -> float:
+        return self._faces[index][1].sidecar.face_px
+
+
+def _read_image(path: Path) -> NDArray[np.uint8]:
+    encoded = np.fromfile(path, dtype=np.uint8) if path.is_file() else np.empty(0, dtype=np.uint8)
+    image = cv2.imdecode(encoded, cv2.IMREAD_COLOR) if encoded.size else None
+    if image is None:
+        msg = f"cannot decode {path}"
+        raise DatasetError(msg)
+    return np.asarray(image, dtype=np.uint8)

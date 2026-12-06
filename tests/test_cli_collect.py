@@ -244,9 +244,13 @@ def test_list_shows_takes_tags_sizes_counts_and_totals(
     assert result.exit_code == 0, result.output
     take = read_takes(rig.root).takes[0].meta
     row = next(line for line in result.output.splitlines() if line.startswith(take.id))
-    assert row.split() == [take.id, "far", "24", "0", "0", "0", "4", "0", "0", "0", "4"]
+    assert row.split() == [take.id, "far", "24", "0", "0", "0", "4", "0", "0", "0", "4", "-"]  # no split yet
     totals = next(line for line in result.output.splitlines() if line.startswith("1 takes"))
     assert totals.split() == ["1", "takes", "0", "0", "0", "4", "0", "0", "0", "4"]
+    assert "split (seed 0): none yet - need at least 3 takes, have 1" in result.output
+    assert "missing: 1 takes: 8 are the minimum to train" in result.output
+    assert "missing: tag far: 1 take (3 needed to test, validate and train on it)" in result.output
+    assert f"missing: take {take.id}: happy has 4 faces (< 20)" in result.output
     assert "abandoned, ignored" in result.output
     assert "20261207-120000" in result.output
     assert "unreadable take folder 20261207-130000" in result.output
@@ -266,3 +270,26 @@ def test_list_names_an_unreadable_sidecar(tmp_path: Path, monkeypatch: pytest.Mo
     result = runner.invoke(app, ["collect", "list", "--root", str(rig.root)])
     assert result.exit_code == 1
     assert "0002.json" in result.output
+
+
+def test_list_shows_the_split_by_take_and_the_faces_per_tag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = Rig(tmp_path, monkeypatch)
+    for tags in (["near"], ["near"], ["far"], ["far"], ["near"]):
+        args = [arg for tag in tags for arg in ("--tag", tag)]
+        assert runner.invoke(app, rig.args(*args, "--expression", "happy")).exit_code == 0
+
+    result = runner.invoke(app, ["collect", "list", "--root", str(rig.root), "--split-seed", "3"])
+
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    assert next(line for line in lines if line.startswith("far ")).split() == [
+        *("far", "2", "0", "0", "0", "8", "0", "0", "0", "8")
+    ]
+    assert next(line for line in lines if line.startswith("near ")).split()[1] == "3"
+    split_line = next(line for line in lines if line.startswith("split (seed 3): "))
+    roles = [line.split()[-1] for line in lines if line[:8].isdigit() and len(line.split()) == 12]
+    assert sorted(roles) == ["test", "test", "train", "train", "validation"]
+    assert "test " in split_line
+    assert "validation " in split_line
