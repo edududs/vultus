@@ -1,7 +1,9 @@
 """GPU-02, GPU-03, DET-06 (load): ONNX Runtime sessions on verified model files, CUDA first, CPU fallback."""
 
 import logging
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Protocol
 
 import numpy as np
 import pytest
@@ -12,8 +14,10 @@ from vultus.shared.adapters.onnx_runtime import (
     CPU_ONLY,
     CUDA,
     CUDA_FIRST,
+    _prepare_runtime,  # pyright: ignore[reportPrivateUsage] - re-armed around the stand-in runtime
     fallback_warning,
     model_session,
+    ort,
 )
 from vultus.shared.domain import CorruptModelError, ModelAsset
 
@@ -60,6 +64,58 @@ def test_no_warning_when_the_session_got_what_was_asked(
     requested: tuple[str, ...], active: list[str]
 ) -> None:
     assert fallback_warning("detector", requested, active) is None
+
+
+class Options(Protocol):
+    log_severity_level: int
+
+
+class CpuOnlySession:
+    """What ORT hands back when CUDA is asked for but cannot load: a session on the CPU. Keeps what it got."""
+
+    opened: list[tuple[str, int, list[str]]] = []  # noqa: RUF012 - test-local registry
+
+    def __init__(self, path: str, sess_options: Options, *, providers: list[str]) -> None:
+        CpuOnlySession.opened.append((path, sess_options.log_severity_level, providers))
+
+    def get_providers(self) -> list[str]:
+        return [CPU]
+
+
+@pytest.fixture
+def runtime_preparation(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
+    """Records the once-per-process preparation instead of loading the CUDA DLLs; re-armed around the test."""
+    calls: list[str] = []
+
+    def set_default_logger_severity(level: int) -> None:
+        calls.append(f"severity {level}")
+
+    monkeypatch.setattr(ort, "set_default_logger_severity", set_default_logger_severity)
+    monkeypatch.setattr(ort, "preload_dlls", lambda: calls.append("preload"))
+    _prepare_runtime.cache_clear()
+    yield calls
+    _prepare_runtime.cache_clear()
+
+
+def test_a_session_that_falls_back_to_the_cpu_logs_one_warning_and_keeps_ort_quiet(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    runtime_preparation: list[str],
+) -> None:
+    CpuOnlySession.opened.clear()
+    monkeypatch.setattr(ort, "InferenceSession", CpuOnlySession)
+    asset = synthetic(tmp_path)
+
+    with caplog.at_level(logging.WARNING):
+        session = model_session(asset, tmp_path, CUDA_FIRST)
+
+    assert session.get_providers() == [CPU]
+    assert [(r.levelno, r.getMessage()) for r in caplog.records] == [
+        (logging.WARNING, "model detector runs on the CPU: CUDA is unavailable (see vlts doctor)")
+    ]
+    assert CpuOnlySession.opened == [(str(asset.path_in(tmp_path)), 3, list(CUDA_FIRST))]  # errors only
+    assert runtime_preparation == ["severity 3", "preload"]  # ORT's own logger: errors only
 
 
 @pytest.mark.heavy
