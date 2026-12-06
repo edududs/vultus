@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 15,
+  "next_id": 20,
   "lessons": [
     {
       "id": "L-001",
@@ -264,6 +264,96 @@
       ],
       "created": "2026-12-06T03:03:07Z",
       "last_seen": "2026-12-06T03:03:07Z"
+    },
+    {
+      "id": "L-015",
+      "key": "surviving_mutant::when two data sources have equal sizes a length assertion cannot tell them apart make each source s samples distinguishable and assert which samples went in",
+      "text": "When two data sources have equal sizes, a length assertion cannot tell them apart: make each source's samples distinguishable and assert which samples went in.",
+      "signal": "surviving_mutant",
+      "scope": "tests",
+      "status": "candidate",
+      "features": [
+        "r4-collect-finetune"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M19 cli/own_data.py (tests)"
+      ],
+      "created": "2026-12-06T05:59:30Z",
+      "last_seen": "2026-12-06T05:59:30Z"
+    },
+    {
+      "id": "L-016",
+      "key": "surviving_mutant::every except branch with a side effect cleanup discard needs its own test raising that exception type not only the most common one",
+      "text": "Every except branch with a side effect (cleanup, discard) needs its own test raising that exception type, not only the most common one.",
+      "signal": "surviving_mutant",
+      "scope": "cli",
+      "status": "candidate",
+      "features": [
+        "r4-collect-finetune"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M20 cli/collect.py (cli)"
+      ],
+      "created": "2026-12-06T05:59:30Z",
+      "last_seen": "2026-12-06T05:59:30Z"
+    },
+    {
+      "id": "L-017",
+      "key": "surviving_mutant::a parameterised formula needs one hand computed value at a non trivial parameter on an uneven input identity and uniform input cases cannot see the parameter",
+      "text": "A parameterised formula needs one hand-computed value at a non-trivial parameter on an uneven input; identity and uniform-input cases cannot see the parameter.",
+      "signal": "surviving_mutant",
+      "scope": "domain",
+      "status": "candidate",
+      "features": [
+        "r4-collect-finetune"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M08 learning/domain/calibration.py (domain)"
+      ],
+      "created": "2026-12-06T05:59:31Z",
+      "last_seen": "2026-12-06T05:59:31Z"
+    },
+    {
+      "id": "L-018",
+      "key": "surviving_mutant::when a command applies per item settings the test must give the items different settings and data on which those settings change the outcome",
+      "text": "When a command applies per-item settings, the test must give the items different settings and data on which those settings change the outcome.",
+      "signal": "surviving_mutant",
+      "scope": "tests",
+      "status": "candidate",
+      "features": [
+        "r4-collect-finetune"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M23 cli/compare.py (tests)"
+      ],
+      "created": "2026-12-06T05:59:31Z",
+      "last_seen": "2026-12-06T05:59:31Z"
+    },
+    {
+      "id": "L-019",
+      "key": "spec_precision_gap::a spec that says round must state how halves round and the tests need a case with a fractional part of 5 or more",
+      "text": "A spec that says round must state how halves round, and the tests need a case with a fractional part of .5 or more.",
+      "signal": "spec_precision_gap",
+      "scope": "spec",
+      "status": "candidate",
+      "features": [
+        "r4-collect-finetune"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "FTN-01 repeat_factor (spec)"
+      ],
+      "created": "2026-12-06T05:59:31Z",
+      "last_seen": "2026-12-06T05:59:31Z"
     }
   ]
 }
