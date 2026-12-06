@@ -62,7 +62,7 @@
 - **Status**: active
 
 ### AD-008
-- **Decision**: Expression data: FER2013 images (HF `AutumnQiu/fer2013`) + Microsoft FER+ labels for training; synthetic FFER (CC BY 4.0) as a domain-shift experiment; own webcam set (`collect`) as real-world eval/fine-tune. No image is redistributed.
+- **Decision**: Expression data: FER2013 images (HF `AutumnQiu/fer2013`) + Microsoft FER+ labels for training; synthetic FFER (CC BY 4.0) as a domain-shift experiment; own webcam set (`collect`) as real-world eval/fine-tune: tagged takes under the main checkout's `data/collect`, split **by take** with tag coverage (deterministic, seeded); owner test takes are never used for training, calibration or selection (R4). No image is redistributed.
 - **Reason**: Only legitimately obtainable, scriptable sources; request-only datasets are out.
 - **Trade-off**: 48×48 grayscale, noisy in-the-wild data.
 - **Scope**: `learning`
@@ -94,7 +94,7 @@
 - **Status**: active
 
 ### AD-012
-- **Decision**: Cross-context data conventions: (1) value objects take ownership of the ndarrays passed to them — no copy, no `setflags`; callers must not mutate them afterwards; (2) `tuple(Expression)` declaration order (FER2013 order) is the canonical class index for scores, datasets and exported models; (3) every exported model ships a **model card JSON** (type in `learning.domain`) that is the preprocessing contract its inference adapter obeys (input shape/colour/range, crop policy, class order); (4) the JSONL timeline schema is versioned (`vultus.events/1`); any key or meaning change bumps it.
+- **Decision**: Cross-context data conventions: (1) value objects take ownership of the ndarrays passed to them — no copy, no `setflags`; callers must not mutate them afterwards; (2) `tuple(Expression)` declaration order (FER2013 order) is the canonical class index for scores, datasets and exported models; (3) every exported model ships a **model card JSON** (type in `learning.domain`) that is the preprocessing contract its inference adapter obeys (input shape/colour/range, crop policy incl. alignment, class order, calibration `T`/`b`; schema `vultus.expression-model-card/2`, `/1` still read — R4); (4) the JSONL timeline schema is versioned (`vultus.events/1`); any key or meaning change bumps it.
 - **Reason**: NFR-03 buffer reuse without per-frame copies; M5 (training/export) and M6 (inference) must agree without a mapping table.
 - **Trade-off**: Immutability of arrays is a convention, not enforced.
 - **Scope**: all `domain/` types holding arrays; `face`, `learning`, `output`
