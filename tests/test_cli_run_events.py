@@ -73,18 +73,30 @@ def test_the_timeline_carries_each_persons_face_and_reading(
     assert person["face"]["expression"] in {"angry", "disgust", "fear", "happy", "sad", "surprise", "neutral"}  # pyright: ignore[reportIndexIssue]
 
 
-def test_a_missing_directory_is_a_usage_error_before_anything_opens(
+def test_a_missing_directory_is_created(golden_video: Path, people: Path, tmp_path: Path) -> None:
+    """EVT-05 (amended): `--events runs/a/events.jsonl` works without creating `runs/a` first."""
+    events = tmp_path / "runs" / "a" / "events.jsonl"
+
+    code, stdout, _ = vlts_run(golden_video, people, events)
+
+    assert code == 0, stdout
+    assert len(lines(events)) == GOLDEN_FRAMES
+
+
+def test_a_directory_that_cannot_be_created_is_a_usage_error_before_anything_opens(
     golden_video: Path, people: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """EVT-05: exit 2, no model or source opened."""
+    """EVT-05: a file where the directory should be: exit 2, no model or source opened."""
     opened: list[str] = []
     monkeypatch.setattr(run_module, "person_analysis", lambda **_: opened.append("models"))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+    blocker = tmp_path / "blocker"
+    blocker.write_text("a file, not a directory", encoding="utf-8")
 
-    code, _, stderr = vlts_run(golden_video, people, tmp_path / "nowhere" / "events.jsonl")
+    code, _, stderr = vlts_run(golden_video, people, blocker / "events.jsonl")
 
     assert code == 2
     assert "--events" in stderr
-    assert "does not exist" in stderr
+    assert "cannot create directory" in stderr
     assert opened == []
 
 

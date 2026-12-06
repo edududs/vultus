@@ -281,16 +281,22 @@ def _check_options(
         if fourcc_for(record) is None:
             msg = f"{record} must be a .mp4 or .avi file"
             raise typer.BadParameter(msg, param_hint="--record")
-        if not record.parent.is_dir():
-            msg = f"directory {record.parent} does not exist"
-            raise typer.BadParameter(msg, param_hint="--record")
+        _ensure_parent(record, "--record")
 
 
 def _check_events(events: Path | None) -> None:
-    """EVT-05: the timeline's directory must exist (exit 2, before anything is opened)."""
-    if events is not None and not events.parent.is_dir():
-        msg = f"directory {events.parent} does not exist"
-        raise typer.BadParameter(msg, param_hint="--events")
+    """EVT-05: the timeline's directory is created when missing (exit 2 if it cannot be)."""
+    if events is not None:
+        _ensure_parent(events, "--events")
+
+
+def _ensure_parent(output: Path, option: str) -> None:
+    """Create the output file's directory (like `mkdir -p`); a usage error when that is impossible."""
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        msg = f"cannot create directory {output.parent}: {error.strerror or error}"
+        raise typer.BadParameter(msg, param_hint=option) from error
 
 
 def _open_source(

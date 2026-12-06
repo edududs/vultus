@@ -168,8 +168,10 @@ after the run without any image leaving the machine.
 4. **EVT-04** Each line SHALL be on disk when `emit` returns (line-flushed), so an interrupted run keeps
    every frame written so far; `close` SHALL be idempotent, and `vlts run` SHALL close the sink on normal
    exit, error and Ctrl+C.
-5. **EVT-05** WHEN `--events` names a file in a directory that does not exist THEN `vlts run` SHALL fail
-   with a usage error (exit 2) before opening anything; an existing file SHALL be overwritten.
+5. **EVT-05** WHEN `--events` names a file in a directory that does not exist THEN `vlts run` SHALL create
+   that directory (with its parents); WHEN it cannot be created THEN `vlts run` SHALL fail with a usage error
+   (exit 2) before opening anything; an existing file SHALL be overwritten. (Amended after the owner's first
+   live run: a missing `runs/` folder must not block the documented command.)
 6. **EVT-06** WHEN the file cannot be opened for writing THEN `vlts run` SHALL exit 1 with
    `vlts: error: cannot write events to PATH: …`.
 7. **EVT-07** The schema SHALL be documented in the README with an example line and a pandas one-liner, and

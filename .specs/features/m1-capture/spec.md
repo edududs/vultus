@@ -116,7 +116,7 @@ or my screen in a window with FPS, so that I can see what Vultus sees.
 
 1. **REC-01** WHEN `--record P` is given THEN the recorder SHALL write the annotated frames (OUT-03 drawing, no FPS overlay) to P at 30 FPS, frame size = first frame's size.
 2. **REC-02** WHEN frames arrive with timestamps `t` (measured from the first recorded frame's timestamp `t₀`) THEN after showing a frame with timestamp `t` the file SHALL hold `floor((t − t₀) · 30) + 1` frames (the first frame written once; gaps filled by repeating the previous frame; frames whose slot was already written are skipped).
-3. **REC-03** WHEN P's suffix is not `.mp4`/`.avi` (case-insensitive) or P's parent directory does not exist THEN `vlts run` SHALL exit 2 with a message, before opening any source.
+3. **REC-03** WHEN P's suffix is not `.mp4`/`.avi` (case-insensitive) or P's parent directory cannot be created THEN `vlts run` SHALL exit 2 with a message, before opening any source; a missing parent directory is created (amended with EVT-05).
 4. **REC-04** WHEN `--record` is absent THEN Vultus SHALL write no file (NFR-04).
 5. **REC-05** WHEN a frame's size differs from the first frame's THEN the recorder SHALL raise `RecordingError` (a `VultusError`); the CLI SHALL report it and exit 1.
 

@@ -90,7 +90,6 @@ def test_a_video_without_frames_runs_zero_frames(tmp_path: Path) -> None:
         (["--source", "image"], "needs --path"),
         (["--source", "video", "--path", "{missing}"], "is not a file"),
         (["--source", "video", "--path", "{video}", "--record", "{out}.mkv"], ".mp4 or .avi"),
-        (["--source", "video", "--path", "{video}", "--record", "{nowhere}/out.mp4"], "does not exist"),
         (["--source", "tv"], "tv"),
         (["--path", "{video}"], "--source"),
         (["--source", "webcam", "--camera", "-1"], "--camera"),
@@ -108,7 +107,6 @@ def test_usage_errors_exit_2_before_anything_opens(
         "video": golden_video,
         "missing": tmp_path / "missing.mp4",
         "out": tmp_path / "out",
-        "nowhere": tmp_path / "nowhere",
     }
 
     code, out, err = vlts(*(arg.format(**values) for arg in args), "--no-window")
@@ -118,6 +116,34 @@ def test_usage_errors_exit_2_before_anything_opens(
     assert out == ""
     assert opened == []
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_missing_record_directory_is_created(golden_video: Path, tmp_path: Path) -> None:
+    """REC-03 (amended): `--record runs/a/out.mp4` works without creating `runs/a` first."""
+    target = tmp_path / "runs" / "a" / "out.mp4"
+
+    code, _, _ = vlts("--source", "video", "--path", golden_video, "--record", target, "--no-window")
+
+    assert code == 0
+    assert decoded_frames(target) == [(GOLDEN_HEIGHT, GOLDEN_WIDTH, 3)] * GOLDEN_FRAMES
+
+
+def test_a_record_directory_that_cannot_be_created_exits_2_before_anything_opens(
+    golden_video: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REC-03: a file where the directory should be is a usage error."""
+    opened: list[str] = []
+    monkeypatch.setattr(run_module, "VideoFileSource", stand_in("VideoFileSource", opened))
+    blocker = tmp_path / "blocker"
+    blocker.write_text("a file, not a directory", encoding="utf-8")
+
+    code, out, err = vlts(
+        "--source", "video", "--path", golden_video, "--record", blocker / "out.mp4", "--no-window"
+    )
+
+    assert (code, out, opened) == (2, "", [])
+    assert "--record" in plain(err)
+    assert "cannot create directory" in plain(err)
 
 
 def test_an_undecodable_video_exits_1_naming_it(tmp_path: Path) -> None:
