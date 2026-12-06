@@ -209,13 +209,13 @@ after the run without any image leaving the machine.
 
 | ID | Story | Phase | Status |
 | -- | ----- | ----- | ------ |
-| XPR-01..07 | P1 classifier | Design | Pending |
-| SMO-01..07 | P1 smoothing | Design | Pending |
-| WIR-01..07 | P1 wiring/display | Design | Pending |
-| EVT-01..07 | P1 JSONL | Design | Pending |
-| USE-01..02 | P2 README | Design | Pending |
+| XPR-01..07 | P1 classifier | Execute | Verified |
+| SMO-01..07 | P1 smoothing | Execute | Verified |
+| WIR-01..07 | P1 wiring/display | Execute | Verified |
+| EVT-01..07 | P1 JSONL | Execute | Verified |
+| USE-01..02 | P2 README | Execute | Verified |
 
-**Coverage:** 30 total, mapped in `tasks.md`.
+**Coverage:** 30 total, 30 mapped to tasks (T1–T8), 0 unmapped.
 
 ## Success Criteria
 

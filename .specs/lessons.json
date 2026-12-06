@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 14,
+  "next_id": 15,
   "lessons": [
     {
       "id": "L-001",
@@ -246,6 +246,24 @@
       ],
       "created": "2026-12-06T01:56:24Z",
       "last_seen": "2026-12-06T01:56:24Z"
+    },
+    {
+      "id": "L-014",
+      "key": "surviving_mutant::when the spec requires a resource to be closed assert the close itself with a recording double an outcome another mechanism already guarantees such as flushed file content does not pin it",
+      "text": "When the spec requires a resource to be closed, assert the close itself with a recording double; an outcome another mechanism already guarantees, such as flushed file content, does not pin it.",
+      "signal": "surviving_mutant",
+      "scope": "cli",
+      "status": "candidate",
+      "features": [
+        "m6-expression"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M20 src/vultus/cli/run.py:235 (EVT-04 close-on-exit) (cli)"
+      ],
+      "created": "2026-12-06T03:03:07Z",
+      "last_seen": "2026-12-06T03:03:07Z"
     }
   ]
 }
