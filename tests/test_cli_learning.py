@@ -27,14 +27,19 @@ def test_help_lists_the_learning_commands() -> None:
 
 
 def test_help_and_version_do_not_import_heavy_libraries() -> None:
-    """TRN-01: torch (and pyarrow, onnxruntime, scipy) load only inside the commands that need them."""
+    """TRN-01: torch, pyarrow, onnxruntime, scipy and mediapipe load only inside the commands that need
+    them, so every command's help stays light."""
     probe = (
         "import sys\n"
         "from typer.testing import CliRunner\n"
         "from vultus.cli.app import app\n"
-        "for args in (['--help'], ['--version'], ['dataset', '--help']):\n"
+        "commands = ('dataset', 'train', 'evaluate', 'calibrate', 'compare', 'collect')\n"
+        "helps = [['--help'], ['--version'], *([c, '--help'] for c in commands)]\n"
+        "helps.append(['collect', 'study', '--help'])\n"
+        "for args in helps:\n"
         "    assert CliRunner().invoke(app, args).exit_code == 0, args\n"
-        "print(sorted(m for m in ('torch', 'pyarrow', 'onnxruntime', 'scipy') if m in sys.modules))\n"
+        "heavy = ('torch', 'pyarrow', 'onnxruntime', 'scipy', 'mediapipe')\n"
+        "print(sorted(m for m in heavy if m in sys.modules))\n"
     )
     result = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True)  # noqa: S603 - our own interpreter and code
     assert result.stdout.strip() == "[]"

@@ -243,6 +243,9 @@ def test_a_tag_is_held_out_from_two_takes_on(carriers: int) -> None:
 
 def test_repeat_factor_at_the_worked_example_and_its_floor() -> None:
     assert repeat_factor(0.2, 25_000, 2_000) == 3  # 0.2 x 25 000 / (0.8 x 2 000) = 3.125
+    assert repeat_factor(0.2, 30_000, 2_000) == 4  # 3.75 rounds up, not down
+    assert repeat_factor(0.5, 5, 2) == 2  # exactly 2.5: halves round to even (FTN-01)
+    assert repeat_factor(0.5, 7, 2) == 4  # exactly 3.5: halves round to even
     assert repeat_factor(0.01, 100, 2_000) == 1  # 0.0006 rounds to 0: never fewer than one pass
     assert repeat_factor(0.5, 1_000, 100) == 10
     assert repeat_factor(MAX_OWN_SHARE, 10, 1) == 90

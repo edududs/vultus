@@ -54,7 +54,7 @@ and improves it in three steps — crop/alignment, calibration, fine-tune — ea
 | Crop study selection | Grid chosen on the **validation** takes, reported on validation and test | Picking on test and reporting test is optimistic (deviation from the brief's "pick on the test set") | n (checkpoint 1) |
 | Grid | scale ∈ {1.0, 1.1, 1.25, 1.4, 1.5} × {unaligned, eye-line} = 10 cells | Brief range; 1.25 = v0.1.0 | y (brief) |
 | Eye-line alignment | Rotate about the face-box centre so YuNet's two eye keypoints are level; bilinear, replicate border, at native resolution; then the usual grey + area resize | Same function at run time and offline | y (design) |
-| Calibration | `p' = softmax(log p / T + b)`; `T` minimises NLL on the owner validation faces (grid 0.5–4); `b` (7, mean 0) minimises class-balanced NLL with L2 1e-3, deterministic gradient descent | Per-class bias attacks "neutral swallows the rest"; T only reshapes confidence | y (brief) |
+| Calibration | `p' = softmax(log p / T + b)`; `T` minimises class-balanced NLL with `b = 0` on the owner validation faces (grid 0.5–4 ∪ {1}); `b` (7, mean 0) minimises class-balanced NLL with L2 1e-3, deterministic gradient descent | Per-class bias attacks "neutral swallows the rest"; T only reshapes confidence | y (brief) |
 | Card schema | Bump to `vultus.expression-model-card/2`: adds `calibration` (or `null`) and `face_crop.alignment`; `/1` cards still read (no calibration, unaligned) | Calibration changes what the scores mean (AD-012 (3)) — to be recorded by the project master | n (checkpoint 1) |
 | Fine-tune strategy | Retrain from scratch on FER+ train + owner train takes, owner faces repeated so they are ≈ 20 % of each epoch (`--collected-share`), seeded; validation = FER+ valid + owner validation takes | M5 kept only ONNX; a retrain is one seeded run with the M5 recipe and no checkpoint plumbing | y (brief: our call) |
 | Variant models | `vlts calibrate` writes `<out>.onnx` (a copy of the input weights) + `<out>.json` | A card sits next to its model (M6 rule); copies live in the ignored main-checkout `models/` | y (design) |
@@ -106,7 +106,8 @@ the conditions I name, so that I can build my own labelled set over several sess
     `tuple(Expression)` order (a short smoke or redo take); WHEN `--video PATH` is given THEN frames SHALL come
     from that file instead of the camera (dry runs; `camera` is recorded as `null`, the file name in `source`).
 13. **COL-08** The cue for each expression SHALL show a one-line hint; the capture hint SHALL be "start subtle,
-    end strong" for every expression except neutral, whose hint is "relaxed face".
+    end strong" for every expression except neutral, whose hint is "relaxed face"; both are followed by
+    " - move your head a little" (pose variety within a take).
 
 **Independent Test**: fake frame source + fake detector through the use case and the real take writer in a
 tmp root: one complete take with the expected files; one aborted take leaves nothing.
@@ -201,7 +202,8 @@ know which conditions still need takes.
 
 1. **FTN-01** WHEN `vlts train --collected R [--collected-share 0.2] [--crop-scale S] [--align] [--split-seed 0]`
    runs (FER+ source) THEN the train set SHALL be FER+ train + the owner **train** takes prepared with that
-   crop policy, the owner faces repeated `k = max(1, round(share·N_fer / ((1 − share)·N_own)))` times;
+   crop policy, the owner faces repeated `k = max(1, round(share·N_fer / ((1 − share)·N_own)))` times (`round` to the
+   nearest integer, an exact half to even);
    validation = FER+ valid + owner **validation** takes; test = FER+ test; owner test takes are never read.
 2. **FTN-02** The card SHALL record the crop policy used and a dataset string naming the take ids and `k`.
 3. **FTN-03** Same inputs and seed → same train/validation arrays (order and content) (NFR-07).

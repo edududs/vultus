@@ -11,7 +11,9 @@ from typer.testing import CliRunner
 
 from tests.fakes import ListFrameSource, ScriptedCueDisplay, ScriptedFaceDetector
 from tests.onnx_models import install
+from tests.own_takes import write_take
 from vultus.capture.application.ports import FrameSource
+from vultus.capture.domain.errors import SourceUnavailableError
 from vultus.cli import collect as collect_module
 from vultus.cli.app import app
 from vultus.cli.collect import TakeDecision, source_name, take_decision
@@ -48,6 +50,7 @@ class Rig:
         faces: bool = True,
         stop_after: int | None = None,
         interrupt_at: int | None = None,
+        fault: BaseException | None = None,
     ) -> None:
         self.root = tmp_path / "collect"
         self.models = tmp_path / "models"
@@ -58,6 +61,7 @@ class Rig:
         ]
         self._faces = faces
         self._interrupt_at = interrupt_at
+        self._fault = fault
         monkeypatch.setattr(collect_module, "YUNET", install(YUNET, self.models, b"yunet"))
         monkeypatch.setattr(collect_module, "open_take_source", self.open_source)
         monkeypatch.setattr(collect_module, "open_face_detector", self.open_detector)
@@ -67,7 +71,7 @@ class Rig:
         self.opened.append((camera, video))
         if self._interrupt_at is None:
             return ListFrameSource(self._frames)
-        return InterruptingSource(self._frames, self._interrupt_at)
+        return InterruptingSource(self._frames, self._interrupt_at, self._fault)
 
     def open_detector(self, path: Path) -> FaceDetector:
         assert path == YUNET.path_in(self.models)
@@ -85,15 +89,18 @@ class Rig:
 
 
 class InterruptingSource(ListFrameSource):
-    def __init__(self, frames: list[Frame], at: int) -> None:
+    """Frames, then `fault` raised on read `at + 1` (Ctrl-C by default)."""
+
+    def __init__(self, frames: list[Frame], at: int, fault: BaseException | None = None) -> None:
         super().__init__(frames)
         self._at = at
+        self._fault = fault or KeyboardInterrupt()
         self._reads = 0
 
     def read(self) -> Frame | None:
         self._reads += 1
         if self._reads > self._at:
-            raise KeyboardInterrupt
+            raise self._fault
         return super().read()
 
 
@@ -148,6 +155,29 @@ def test_ctrl_c_discards_the_take_and_exits_130(tmp_path: Path, monkeypatch: pyt
     assert result.exit_code == 130
     assert "interrupted; take discarded" in result.output
     assert rig.staged() == []
+
+
+def test_a_camera_lost_mid_take_discards_it_and_exits_1(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = Rig(
+        tmp_path, monkeypatch, interrupt_at=6, fault=SourceUnavailableError("camera 0 stopped answering")
+    )
+    result = runner.invoke(app, rig.args("--tag", "near"))
+    assert result.exit_code == 1
+    assert "camera 0 stopped answering; take discarded" in result.output
+    assert rig.staged() == []
+    assert read_takes(rig.root).takes == ()
+
+
+def test_an_unexpected_error_mid_take_discards_it_and_propagates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = Rig(tmp_path, monkeypatch, interrupt_at=6, fault=RuntimeError("driver bug"))
+    result = runner.invoke(app, rig.args("--tag", "near"))
+    assert isinstance(result.exception, RuntimeError)
+    assert rig.staged() == []
+    assert read_takes(rig.root).takes == ()
 
 
 def test_a_source_that_ends_early_discards_the_take(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -293,3 +323,16 @@ def test_list_shows_the_split_by_take_and_the_faces_per_tag(
     assert sorted(roles) == ["test", "test", "train", "train", "validation"]
     assert "test " in split_line
     assert "validation " in split_line
+
+
+def test_list_rows_are_sorted_by_take_id_whatever_the_write_order(tmp_path: Path) -> None:
+    """LST-01."""
+    root = tmp_path / "collect"
+    ids = [write_take(root, minute) for minute in (2, 0, 1)]
+
+    result = runner.invoke(app, ["collect", "list", "--root", str(root)])
+
+    assert result.exit_code == 0, result.output
+    rows = [line.split()[0] for line in result.output.splitlines() if line.split() and line.split()[0] in ids]
+    assert rows == sorted(ids)
+    assert rows != ids

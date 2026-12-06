@@ -1,6 +1,7 @@
 """CAL-01, CAL-02, CRD-01: per-class calibration and its place in the model card."""
 
 import json
+import math
 
 import numpy as np
 import pytest
@@ -54,6 +55,17 @@ def test_temperature_alone_keeps_every_decision(probabilities: np.ndarray, tempe
     distinct = np.sort(probabilities, axis=1)
     clear = distinct[:, -1] - distinct[:, -2] > 1e-4  # a near tie may flip by float error
     np.testing.assert_array_equal(out.argmax(axis=1)[clear], probabilities.argmax(axis=1)[clear])
+
+
+def test_an_uneven_row_at_t2_with_a_bias_matches_the_formula_by_hand() -> None:
+    """CAL-01: softmax(log p / T + b), here T = 2 and a non-zero b."""
+    row = np.array([[0.5, 0.1, 0.05, 0.2, 0.05, 0.05, 0.05]], dtype=np.float32)
+    bias = np.array([0.0, 0.3, 0.0, -0.2, 0.0, 0.1, -0.2], dtype=np.float32)
+    logits = [math.log(p) / 2 + b for p, b in zip(row[0].tolist(), bias.tolist(), strict=True)]
+    total = sum(math.exp(value) for value in logits)
+    expected = [math.exp(value) / total for value in logits]
+    np.testing.assert_allclose(Calibration(2.0, bias, "x", 1).apply(row)[0], expected, rtol=1e-5)
+    assert expected[0] == pytest.approx(0.2974, abs=1e-4)  # the formula, worked out by hand once
 
 
 def test_a_hard_zero_stays_finite() -> None:

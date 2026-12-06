@@ -185,6 +185,32 @@ def test_study_scores_every_crop_and_names_the_best(rig: dict[str, Path]) -> Non
     assert "split by take (seed 0): " in result.output
 
 
+def test_compare_feeds_each_model_with_its_own_cards_crop(rig: dict[str, Path], tmp_path: Path) -> None:
+    """CMP-01: the same weights carded with two crops score differently when only the face box carries the
+    expression's grey (scale 1.0 keeps more face in the crop than 1.25)."""
+    root = tmp_path / "boxed"
+    for minute, tags in enumerate([("far",), ("near",), ("far",), ("near",)]):
+        write_take(root, minute, tags=tags, background=255)
+    tight = tmp_path / "out" / "tight"
+    recard = [*calibrate(rig, "--no-fit", "--crop-scale", "1.0"), "--root", str(root), "--out", str(tight)]
+    assert runner.invoke(app, recard).exit_code == 0
+
+    result = runner.invoke(
+        app,
+        ["compare", "--model", str(rig["model"]), "--model", str(tight.with_suffix(".onnx")),
+         "--root", str(root), "--ferplus", str(rig["ferplus"])],
+    )  # fmt: skip
+
+    assert result.exit_code == 0, result.output
+    rows = [
+        line.split("|")
+        for line in result.output.splitlines()
+        if line.startswith(("| ferplus-cnn ", "| tight "))
+    ]
+    own_ba = {row[1].strip(): row[4].strip() for row in rows[:2]}
+    assert own_ba["ferplus-cnn"] != own_ba["tight"]
+
+
 def test_compare_with_too_few_takes_fails(rig: dict[str, Path], tmp_path: Path) -> None:
     result = runner.invoke(
         app,

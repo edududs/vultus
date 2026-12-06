@@ -11,8 +11,9 @@ from tests.own_takes import SHOWN, write_tagged_takes
 from vultus.cli.app import app
 from vultus.cli.learning import Source, training_job
 from vultus.cli.own_data import OwnTraining
+from vultus.face.adapters.crop import FacePixels
 from vultus.learning.adapters.npz_dataset import save_split
-from vultus.learning.adapters.takes import read_takes
+from vultus.learning.adapters.takes import CollectedDataset, read_takes
 from vultus.learning.application.datasets import materialise
 from vultus.learning.application.errors import DatasetError
 from vultus.learning.application.training import TrainingJob
@@ -83,6 +84,11 @@ def test_the_test_takes_are_never_opened_and_validation_adds_the_validation_take
     assert not any(take_id in job.dataset for take_id in split.test)
     assert f"x{k}" in job.dataset
     assert "split seed 0" in job.dataset
+    crop = FaceCropPolicy(scale=1.4, aligned=True)
+    for role, arrays in ((split.validation, validation), (split.train, train)):  # which takes, not how many
+        own = materialise(CollectedDataset([t for t in takes if t.meta.id in role], FacePixels(crop)))
+        np.testing.assert_array_equal(arrays.images[fer : fer + len(own)], own.images)
+        np.testing.assert_array_equal(arrays.labels[fer : fer + len(own)], own.labels)
     for take in takes:  # the corruption is real: opening a test take would have raised
         if take.meta.id in split.test:
             with pytest.raises(DatasetError):
