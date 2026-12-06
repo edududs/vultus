@@ -103,12 +103,12 @@
 
 ## Handoff
 
-- **Feature**: M0–M5 merged (main). Lane B `m6-expression` (`../vultus-m6`) — last MVP milestone
-- **Phase / Task**: M6 Specify
-- **Completed**: M0, M1, M2 (YOLOX-tiny 11.8 ms @720p CUDA), M3 (ByteTrack 0.46 ms/20 people), M4 (YuNet 5.3 ms/frame, landmarks 10.5 ms/face CPU), M5 (FER+ test acc 0.874)
+- **Feature**: MVP feature-complete — M0–M6 merged (main @ a452281); no lane open
+- **Phase / Task**: release v0.1.0
+- **Completed**: M0, M1, M2 (YOLOX-tiny 11.8 ms @720p CUDA), M3 (ByteTrack 0.46 ms/20 people), M4 (YuNet 5.3 ms/frame, landmarks 10.5 ms/face CPU), M5 (FER+ test acc 0.874), M6 (expression 2–3 ms/frame; JSONL `vultus.events/1`)
 - **In-progress**: none in this session
-- **Next step**: M6 checkpoints → merge → tag v0.1.0 (MVP); then refinements R1..R7
+- **Next step**: owner's live webcam check with a person (end-to-end FPS never measured with a face in view) → tag `v0.1.0`; then refinements R1..R7
 - **Blockers**: none
-- **Deferred**: iou clamp is dead code (kept as guard); M6 may add `ExpressionPrediction → ExpressionReading` helper; `vlts doctor` camera probe prints an OpenCV `[WARN] can't capture by index` on stderr (cosmetic); DPI scaling ≠ 100 % untested (documented in M1)
+- **Deferred**: iou clamp is dead code (kept as guard); `vlts doctor` camera probe prints an OpenCV `[WARN] can't capture by index` on stderr (cosmetic); DPI scaling ≠ 100 % untested (documented in M1)
 - **Uncommitted files**: none
 - **Branch**: main
