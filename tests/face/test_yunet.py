@@ -131,12 +131,17 @@ def test_a_720p_frame_is_detected_at_640_by_360_and_mapped_back() -> None:
 
 
 def test_the_detector_sees_the_frame_shrunk_with_inter_area() -> None:
-    image = np.random.default_rng(3).integers(0, 256, (720, 1280, 3), dtype=np.uint8)
+    image = np.random.default_rng(3).integers(
+        0, 256, (333, 1000, 3), dtype=np.uint8
+    )  # an uneven 1.5625x shrink
+    area = cv2.resize(image, (640, 213), interpolation=cv2.INTER_AREA)
+    linear = cv2.resize(image, (640, 213), interpolation=cv2.INTER_LINEAR)
+    assert not np.array_equal(area, linear)  # the input tells the two interpolations apart
     net = ScriptedYuNetNet(None)
 
     YuNetFaceDetector(net).detect(Frame(0, 0.0, image))
 
-    np.testing.assert_array_equal(net.images[0], cv2.resize(image, (640, 360), interpolation=cv2.INTER_AREA))
+    np.testing.assert_array_equal(net.images[0], area)
 
 
 def test_a_frame_whose_axes_shrink_unevenly_maps_each_axis_by_its_own_factor() -> None:

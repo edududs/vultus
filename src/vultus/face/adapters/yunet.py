@@ -73,16 +73,10 @@ class YuNetFaceDetector:
         self._input_size: tuple[int, int] | None = None
 
     @classmethod
-    def from_model(
-        cls,
-        path: Path,
-        *,
-        score_threshold: float = SCORE_THRESHOLD,
-        nms_threshold: float = NMS_THRESHOLD,
-        top_k: int = TOP_K,
-    ) -> Self:
-        """The detector on the model file at `path` (resolved and verified by the caller, MDL-03)."""
-        return cls(yunet_net(path, score_threshold=score_threshold, nms_threshold=nms_threshold, top_k=top_k))
+    def from_model(cls, path: Path) -> Self:
+        """The detector on the model file at `path` (resolved and verified by the caller, MDL-03), with the
+        thresholds `yunet_net` sets (FDT-01): one place for them."""
+        return cls(yunet_net(path))
 
     def detect(self, frame: Frame) -> Sequence[Face]:
         size = detection_size(frame.width, frame.height, self._max_side)
