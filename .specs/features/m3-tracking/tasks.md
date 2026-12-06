@@ -10,7 +10,17 @@ flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimin
 
 ---
 
-**Design**: `.specs/features/m3-tracking/design.md` · **Status**: Draft (checkpoint 1)
+**Design**: `.specs/features/m3-tracking/design.md` · **Status**: Done (T1–T7), Verifier pending
+
+| Task | Commit | Gate |
+| ---- | ------ | ---- |
+| T1 | `bf22a4d` | check ✅ |
+| T2 | `7543c72` | check ✅ |
+| T3 | `70efce4` | check ✅ (KAL-01 wording amended) |
+| T4 | `457ef99` | check ✅ (design: expiry before association) |
+| T5 | `995f1e5` | check ✅ |
+| T6 | `c4d1113` | check + coverage 96.32 % ✅ |
+| T7 | `aa1da58` | check + coverage + heavy (70 passed, 2 skipped: no `VULTUS_FACE_IMAGE`) ✅ · PERF-02 median 0.46 ms |
 
 7 tasks → one batch, executed inline by the milestone master; the Verifier runs as a fresh sub-agent after T7.
 

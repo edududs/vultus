@@ -207,14 +207,14 @@ so that a moving person's next box is predicted for association.
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| KAL-01..06 | P1 Motion model | Tasks | In Tasks |
-| BYT-06, ARC-05 | P1 Association (assignment door) | Tasks | In Tasks |
-| BYT-01..05, BYT-07, BYT-08 | P1 Association | Tasks | In Tasks |
-| TRK-01..08 | P1 Stable IDs | Tasks | In Tasks |
-| CON-01 | P1 Contract | Tasks | In Tasks |
-| RUN-06..09 | P1 `vlts run` | Tasks | In Tasks |
-| ARC-06 | P1 Architecture | Tasks | In Tasks |
-| PERF-02 | P2 Performance | Tasks | In Tasks |
+| KAL-01..06 | P1 Motion model | Execute | Implementing |
+| BYT-06, ARC-05 | P1 Association (assignment door) | Execute | Implementing |
+| BYT-01..05, BYT-07, BYT-08 | P1 Association | Execute | Implementing |
+| TRK-01..08 | P1 Stable IDs | Execute | Implementing |
+| CON-01 | P1 Contract | Execute | Implementing |
+| RUN-06..09 | P1 `vlts run` | Execute | Implementing |
+| ARC-06 | P1 Architecture | Execute | Implementing |
+| PERF-02 | P2 Performance | Execute | Implementing |
 
 **Coverage:** 35 total, 35 mapped to tasks, 0 unmapped.
 
