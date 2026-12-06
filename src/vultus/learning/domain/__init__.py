@@ -6,9 +6,11 @@ from .collection import (
     STORED_SCALE,
     TAKE_SCHEMA,
     FaceSidecar,
+    KeptFace,
     PlanSettings,
     SamplerSettings,
     TakeMeta,
+    TakeSummary,
     canonical_order,
     face_sidecar,
     normalise_tags,
@@ -16,7 +18,17 @@ from .collection import (
     take_counts,
 )
 from .ferplus import FERPLUS_COLUMNS, DropReason, majority_label
-from .guidance import THUMBNAIL_SIDE, CollectPlan, Phase, PhaseKind, SparseSampler, luma, thumbnail
+from .guidance import (
+    CUE_HINTS,
+    THUMBNAIL_SIDE,
+    CollectPlan,
+    Phase,
+    PhaseKind,
+    SparseSampler,
+    capture_hint,
+    luma,
+    thumbnail,
+)
 from .json_fields import JsonFields
 from .metrics import ConfusionMatrix
 from .model_card import (
@@ -36,6 +48,7 @@ __all__ = [
     "CARD_SCHEMA",
     "CLASS_COUNT",
     "CLASS_NAMES",
+    "CUE_HINTS",
     "FERPLUS_COLUMNS",
     "MODEL_SIDE",
     "STORED_MAX_SIDE",
@@ -51,6 +64,7 @@ __all__ = [
     "FaceCropPolicy",
     "FaceSidecar",
     "JsonFields",
+    "KeptFace",
     "LabelledArrays",
     "LabelledSample",
     "ModelInterface",
@@ -60,10 +74,12 @@ __all__ = [
     "SamplerSettings",
     "SparseSampler",
     "TakeMeta",
+    "TakeSummary",
     "TrainingConfig",
     "TrainingProvenance",
     "TrainingSummary",
     "canonical_order",
+    "capture_hint",
     "class_weights",
     "face_sidecar",
     "is_better",

@@ -261,6 +261,37 @@ class FaceSidecar:
         )
 
 
+@dataclass(frozen=True, slots=True, eq=False)
+class KeptFace:
+    """A face the sampler kept: its label, seconds since its capture phase began, and YuNet's box, score and
+    5 keypoints (float32 5 x 2, frame pixels, owned — AD-012)."""
+
+    expression: Expression
+    seconds: float
+    box: BoundingBox
+    score: float
+    keypoints: NDArray[np.float32]
+
+    def __post_init__(self) -> None:
+        _require(
+            math.isfinite(self.seconds) and self.seconds >= 0, f"seconds must be >= 0, got {self.seconds}"
+        )
+        _require(is_unit_interval(self.score), f"score must be in [0, 1], got {self.score}")
+        _require(point_count(self.keypoints) == _KEYPOINTS, "keypoints must be a finite float32 5 x 2 array")
+
+
+@dataclass(frozen=True, slots=True)
+class TakeSummary:
+    """What the guided loop knows about a take once it ends: the settings it ran with and what it saw.
+    `resolution` is `None` when no frame arrived."""
+
+    plan: PlanSettings
+    sampler: SamplerSettings
+    resolution: tuple[int, int] | None
+    frames_seen: int
+    frames_with_several_faces: int
+
+
 def stored_side_for(side: int, max_side: int = STORED_MAX_SIDE) -> int:
     """The side a stored square of `side` frame pixels is saved at."""
     _require(side >= 1 and max_side >= 1, "sides must be >= 1")

@@ -7,11 +7,13 @@ from hypothesis import strategies as st
 from hypothesis.extra.numpy import arrays
 
 from vultus.learning.domain import (
+    CUE_HINTS,
     CollectPlan,
     PhaseKind,
     PlanSettings,
     SamplerSettings,
     SparseSampler,
+    capture_hint,
     luma,
     thumbnail,
 )
@@ -156,3 +158,10 @@ def test_luma_uses_bt601_weights_on_bgr() -> None:
     np.testing.assert_array_equal(luma(grey), grey.astype(np.float32))
     with pytest.raises(InvalidValueError):
         luma(np.zeros((2, 2, 4), dtype=np.uint8))
+
+
+def test_capture_hint_is_subtle_to_strong_except_neutral() -> None:  # COL-08
+    assert capture_hint(Expression.SAD) == "start subtle, end strong - move your head a little"
+    assert capture_hint(Expression.NEUTRAL) == "relaxed face - move your head a little"
+    assert set(CUE_HINTS) == set(Expression)
+    assert CUE_HINTS[Expression.NEUTRAL] == "relaxed face, no expression"

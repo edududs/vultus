@@ -78,11 +78,11 @@ Then: real experiments (study → calibrate → train → compare) and the Verif
 **Where**: as listed + `tests/runtime/test_collection.py`, `tests/output/test_cue.py`
 **Depends on**: T1 · **Requirement**: COL-01..04, TAK-03
 **Done when**:
-- [ ] Scripted frames (injected timestamps, L-005) through a full plan: faces offered only in CAPTURE, label =
+- [x] Scripted frames (injected timestamps, L-005) through a full plan: faces offered only in CAPTURE, label =
       phase expression, largest face chosen (two faces, identity asserted — L-003), outcome COMPLETED
-- [ ] STOP from the display → STOPPED, no `add` after it; source `None` → SOURCE_ENDED
-- [ ] Worked example: a face at the frame corner goes through the thumbnail without error (L-001)
-- [ ] Quick gate passes
+- [x] STOP from the display → STOPPED, no `add` after it; source `None` → SOURCE_ENDED
+- [x] Worked example: a face at the frame corner goes through the thumbnail without error (L-001)
+- [x] Quick gate passes (1047 passed); hints per COL-08 in `guidance.py`
 **Tests**: unit · **Gate**: quick · **Commit**: `feat(runtime): guided expression collection loop`
 
 ### T3: Take folders, cue window, `vlts collect` + basic `list`

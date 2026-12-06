@@ -17,6 +17,26 @@ _BT601 = np.array([0.114, 0.587, 0.299], dtype=np.float32)
 _COLOUR = 3
 
 
+CUE_HINTS: dict[Expression, str] = {
+    Expression.ANGRY: "brows down and together, lips pressed",
+    Expression.DISGUST: "nose wrinkled, upper lip raised",
+    Expression.FEAR: "eyes wide, brows up and together, lips stretched",
+    Expression.HAPPY: "smile, cheeks raised",
+    Expression.SAD: "lip corners down, inner brows up",
+    Expression.SURPRISE: "brows up, eyes wide, mouth open",
+    Expression.NEUTRAL: "relaxed face, no expression",
+}
+"""How to make each face, shown during its cue (COL-08)."""
+MOVE = "move your head a little"
+
+
+def capture_hint(expression: Expression) -> str:
+    """What to do while an expression is captured (COL-08): neutral is a relaxed face, the others go from
+    subtle to strong."""
+    how = "relaxed face" if expression is Expression.NEUTRAL else "start subtle, end strong"
+    return f"{how} - {MOVE}"
+
+
 class PhaseKind(StrEnum):
     GET_READY = "get ready"
     CUE = "cue"

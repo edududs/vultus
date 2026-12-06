@@ -13,12 +13,15 @@ from vultus.learning.domain import (
     CLASS_COUNT,
     EpochReport,
     ExpressionModelCard,
+    KeptFace,
     LabelledArrays,
     LabelledSample,
+    TakeMeta,
+    TakeSummary,
     TrainingConfig,
     TrainingSummary,
 )
-from vultus.output.domain import SinkSignal
+from vultus.output.domain import Cue, SinkSignal
 from vultus.shared.domain import (
     AssetStatus,
     BoundingBox,
@@ -429,3 +432,59 @@ class RecordingExpressionSession:
 
     def get_providers(self) -> list[str]:
         return ["CPUExecutionProvider"]
+
+
+class RecordingTakeWriter:
+    """Remembers each kept face (with its frame index), the summary it finished with and discards; finishing
+    builds a `TakeMeta` from fixed test values."""
+
+    def __init__(self) -> None:
+        self.added: list[tuple[int, KeptFace]] = []
+        self.finished: TakeSummary | None = None
+        self.discarded = 0
+
+    def add(self, frame: Frame, face: KeptFace) -> None:
+        self.added.append((frame.index, face))
+
+    def kept(self, expression: Expression) -> int:
+        return sum(face.expression is expression for _, face in self.added)
+
+    def finish(self, summary: TakeSummary) -> TakeMeta:
+        from datetime import UTC, datetime  # noqa: PLC0415 - only this fake needs it
+
+        self.finished = summary
+        moment = datetime(2026, 12, 6, tzinfo=UTC)
+        return TakeMeta(
+            id="20261206-000000",
+            started=moment,
+            finished=moment,
+            tags=(),
+            source="test",
+            camera=None,
+            resolution=summary.resolution or (1, 1),
+            plan=summary.plan,
+            sampler=summary.sampler,
+            counts=tuple(self.kept(expression) for expression in Expression),
+            frames_seen=summary.frames_seen,
+            frames_with_several_faces=summary.frames_with_several_faces,
+            version="test",
+        )
+
+    def discard(self) -> None:
+        self.discarded += 1
+
+
+class ScriptedCueDisplay:
+    """Remembers every (frame index, cue) shown; asks to stop once it has shown `stop_after` frames."""
+
+    def __init__(self, stop_after: int | None = None) -> None:
+        self.shown: list[tuple[int, Cue]] = []
+        self.closed = False
+        self._stop_after = stop_after
+
+    def show(self, frame: Frame, cue: Cue) -> SinkSignal:
+        self.shown.append((frame.index, cue))
+        return SinkSignal.STOP if len(self.shown) == self._stop_after else SinkSignal.CONTINUE
+
+    def close(self) -> None:
+        self.closed = True
