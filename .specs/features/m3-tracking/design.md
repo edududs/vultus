@@ -51,22 +51,27 @@ Only the tracker object (and the detector's threshold) changes in `cli/run.py`.
 ### One `update` step (ByteTrack, time-based)
 
 ```
-0. refuse timestamp < previous (InvalidValueError); elapsed = timestamp − previous (0 on the first step)
-1. split detections: high = score > 0.5 · low = 0.1 < score ≤ 0.5 · rest ignored
-2. predict every live track (tentative, confirmed, lost) by `elapsed` — lost tracks get vh := 0 first
-3. first association   : (confirmed ∪ lost) × high, min IoU 0.2  → confirmed: update · lost: update + re-found
-4. second association  : (confirmed not matched in 3) × low, min IoU 0.5 → update
-                         confirmed still unmatched → LOST (lost_since = previous last_seen)
-5. tentative association: tentative × high left after 3, min IoU 0.3 → update, hits += 1,
+0. refuse a non-finite timestamp or one < previous (InvalidValueError); elapsed = timestamp − previous (0 first)
+1. expiry              : drop every track unseen for more than lost_seconds (timestamp − last_seen > 1.0 s) —
+                         before association, so a frame gap > 1 s cannot revive anyone (TRK-04)
+2. predict every live track (tentative, confirmed, lost) by `elapsed`
+3. split detections: high = score > 0.5 · low = 0.1 < score ≤ 0.5 · rest ignored
+4. first association   : (confirmed ∪ lost) × high, min IoU 0.2  → confirmed: update · lost: update + re-found
+5. second association  : (confirmed not matched in 4) × low, min IoU 0.5 → update
+                         confirmed still unmatched → LOST
+6. tentative association: tentative × high left after 4, min IoU 0.3 → update, hits += 1,
                          confirm when hits ≥ confirm_hits (gets the next ID); unmatched tentative → removed
-6. birth               : high left after 5 with score ≥ 0.6 → tentative (confirmed at once on the first step
+7. birth               : high left after 6 with score ≥ 0.6 → tentative (confirmed at once on the first step
                          or when confirm_hits == 1)
-7. expiry              : lost with timestamp − last_seen > lost_seconds → removed
-8. return              : confirmed tracks matched in 3–5 (and births confirmed in 6), each with THIS step's
+8. return              : confirmed tracks matched in 4–6 (and births confirmed in 7), each with THIS step's
                          detection box and score, ordered by track_id
 ```
 
-Lost tracks only re-match in stage 3 (high detections) — BYT-08, as ByteTrack (`r_tracked_stracks` excludes lost).
+_Amended at T4_: expiry moved before association (it was last), and ByteTrack's "zero the height velocity of lost
+tracks before predicting" is not adopted — no AC needs it and the 1 s buffer bounds the drift; a collapsed
+prediction simply overlaps nothing (`iou_matrix` → 0).
+
+Lost tracks only re-match in stage 4 (high detections) — BYT-08, as ByteTrack (`r_tracked_stracks` excludes lost).
 
 ---
 
