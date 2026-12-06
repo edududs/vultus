@@ -86,7 +86,22 @@
 - **Status**: active
 
 ### AD-011
-- **Decision**: Process: a **project master** session owns PROJECT/STATE and validates; each milestone gets its own **milestone master** chat that runs tlc-spec-driven (design → tasks → execute → verifier) and spawns its own sub-agents; checkpoints = design+tasks approval and post-Verifier review (via SendMessage). Parallel lanes use git worktrees. One Conventional Commit per task; only the project master pushes (authorized). The owner is asked only genuinely new, non-deducible questions. Continuity via `## Handoff
+- **Decision**: Process: a **project master** session owns PROJECT/STATE and validates; each milestone gets its own **milestone master** chat that runs tlc-spec-driven (design → tasks → execute → verifier) and spawns its own sub-agents; checkpoints = design+tasks approval and post-Verifier review (via SendMessage). Parallel lanes use git worktrees. One Conventional Commit per task; only the project master pushes (authorized). The owner is asked only genuinely new, non-deducible questions. Continuity via the Handoff section here + AI Memory.
+- **Reason**: Owner learns in a separate chat; fresh focused context per milestone; sub-agents cannot spawn sub-agents, so masters must be sessions.
+- **Trade-off**: —
+- **Scope**: process
+- **Date**: 2026-12-05
+- **Status**: active
+
+### AD-012
+- **Decision**: Cross-context data conventions: (1) value objects take ownership of the ndarrays passed to them — no copy, no `setflags`; callers must not mutate them afterwards; (2) `tuple(Expression)` declaration order (FER2013 order) is the canonical class index for scores, datasets and exported models; (3) every exported model ships a **model card JSON** (type in `learning.domain`) that is the preprocessing contract its inference adapter obeys (input shape/colour/range, crop policy, class order); (4) the JSONL timeline schema is versioned (`vultus.events/1`); any key or meaning change bumps it.
+- **Reason**: NFR-03 buffer reuse without per-frame copies; M5 (training/export) and M6 (inference) must agree without a mapping table.
+- **Trade-off**: Immutability of arrays is a convention, not enforced.
+- **Scope**: all `domain/` types holding arrays; `face`, `learning`, `output`
+- **Date**: 2026-12-05
+- **Status**: active
+
+## Handoff
 
 - **Feature**: M0–M5 merged (main). Lane B `m6-expression` (`../vultus-m6`) — last MVP milestone
 - **Phase / Task**: M6 Specify
