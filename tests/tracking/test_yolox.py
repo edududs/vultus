@@ -47,6 +47,9 @@ class RecordingSession:
     def get_inputs(self) -> Sequence[OnnxInput]:
         return self._inputs
 
+    def get_outputs(self) -> Sequence[OnnxInput]:
+        return ()  # the detector never asks
+
     def get_providers(self) -> list[str]:
         return ["CPUExecutionProvider"]
 

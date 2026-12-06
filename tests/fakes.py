@@ -196,6 +196,28 @@ class ConstantExpressionClassifier:
         return [self._prediction for _ in faces]
 
 
+def one_hot(expression: Expression) -> ExpressionPrediction:
+    scores = np.zeros(len(Expression), dtype=np.float32)
+    scores[tuple(Expression).index(expression)] = 1.0
+    return ExpressionPrediction(scores)
+
+
+class ScriptedExpressionClassifier:
+    """Reads each face as the expression scripted for its box (neutral otherwise); keeps each call's faces.
+    `extra` predictions are appended to each answer: a classifier that breaks its contract."""
+
+    def __init__(self, by_box: Mapping[BoundingBox, Expression], *, extra: int = 0) -> None:
+        self._by_box = by_box
+        self._extra = extra
+        self.calls: list[list[Face]] = []
+
+    def classify(self, frame: Frame, faces: Sequence[Face]) -> Sequence[ExpressionPrediction]:
+        del frame
+        self.calls.append(list(faces))
+        answer = [one_hot(self._by_box.get(face.box, Expression.NEUTRAL)) for face in faces]
+        return answer + [one_hot(Expression.NEUTRAL)] * self._extra
+
+
 class InMemoryLabelledDataset:
     """A dataset over a list of samples."""
 
@@ -217,9 +239,11 @@ class InMemoryLabelledDataset:
 
 
 class RecordingWindow:
-    """Stands in for the live window: remembers how it was built and how often it was held; shows nothing."""
+    """Stands in for the live window: remembers how it was built, what it was shown and how often it was held;
+    draws nothing."""
 
     built: list[dict[str, bool]] = []  # noqa: RUF012 - class-wide registry, reset per test
+    shown: list[SceneAnalysis] = []  # noqa: RUF012 - class-wide registry, reset per test
     holds = 0
 
     def __init__(self, *, exclude_from_capture: bool, paced: bool) -> None:
@@ -228,10 +252,12 @@ class RecordingWindow:
     @classmethod
     def reset(cls) -> None:
         cls.built = []
+        cls.shown = []
         cls.holds = 0
 
     def show(self, frame: Frame, analysis: SceneAnalysis) -> SinkSignal:
-        del frame, analysis
+        del frame
+        RecordingWindow.shown.append(analysis)
         return SinkSignal.CONTINUE
 
     def hold(self) -> None:
@@ -357,3 +383,49 @@ class InMemoryModelFiles:
             msg = f"cannot download {asset.url}: unreachable"
             raise ModelDownloadError(msg)
         self.statuses[asset.name] = AssetStatus.PRESENT
+
+
+class Node:
+    """A tensor as `OnnxSession.get_inputs()` / `get_outputs()` describe it."""
+
+    def __init__(self, name: str, shape: Sequence[int | str | None]) -> None:
+        self._name = name
+        self._shape = shape
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @property
+    def shape(self) -> Sequence[int | str | None]:
+        return self._shape
+
+
+def uniform_scores(faces: int) -> NDArray[np.float32]:
+    return np.full((faces, len(Expression)), 1 / len(Expression), dtype=np.float32)
+
+
+class RecordingExpressionSession:
+    """An `OnnxSession` for the expression model: keeps every batch it is fed and answers `scores` (default:
+    uniform probabilities, one row per face)."""
+
+    def __init__(self, scores: Callable[[int], NDArray[np.float32]] | None = None) -> None:
+        self.feeds: list[dict[str, NDArray[np.float32]]] = []
+        self.output_names: list[Sequence[str] | None] = []
+        self._scores = scores or uniform_scores
+
+    def run(
+        self, output_names: Sequence[str] | None, input_feed: Mapping[str, NDArray[np.float32]]
+    ) -> Sequence[object]:
+        self.output_names.append(output_names)
+        self.feeds.append(dict(input_feed))
+        return [self._scores(len(next(iter(input_feed.values()))))]
+
+    def get_inputs(self) -> Sequence[Node]:
+        return [Node("faces", ["N", 1, 48, 48])]
+
+    def get_outputs(self) -> Sequence[Node]:
+        return [Node("scores", ["N", len(Expression)])]
+
+    def get_providers(self) -> list[str]:
+        return ["CPUExecutionProvider"]

@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 from hypothesis.extra.numpy import arrays
 
 from vultus.face.domain import ExpressionPrediction, Face, FaceLandmarks
-from vultus.shared.domain import BoundingBox, Expression, InvalidValueError
+from vultus.shared.domain import BoundingBox, Expression, ExpressionReading, InvalidValueError
 
 BOX = BoundingBox(0, 0, 10, 20)
 pixels = st.floats(min_value=-1e4, max_value=1e4, width=32)
@@ -139,3 +139,9 @@ def test_prediction_accepts_scores_summing_to_one_within_the_tolerance() -> None
 def test_prediction_rejects_scores_that_are_not_seven_float32_probabilities(values: np.ndarray) -> None:
     with pytest.raises(InvalidValueError):
         ExpressionPrediction(values)
+
+
+def test_prediction_reading_is_the_top_expression_and_its_score() -> None:
+    prediction = ExpressionPrediction(scores(0.1, 0, 0.2, 0.6, 0.1, 0, 0))
+
+    assert prediction.reading() == ExpressionReading(Expression.HAPPY, float(np.float32(0.6)))

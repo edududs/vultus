@@ -43,6 +43,7 @@ class OnnxSession(Protocol):
         self, output_names: Sequence[str] | None, input_feed: Mapping[str, NDArray[np.float32]]
     ) -> Sequence[object]: ...
     def get_inputs(self) -> Sequence[OnnxInput]: ...
+    def get_outputs(self) -> Sequence[OnnxInput]: ...
     def get_providers(self) -> list[str]: ...
 
 
@@ -83,9 +84,9 @@ def fallback_warning(name: str, requested: Sequence[str], active: Sequence[str])
     return None
 
 
-def model_session(asset: ModelAsset, models_dir: Path, providers: Sequence[str] = CUDA_FIRST) -> OnnxSession:
-    """A session on the verified file of `asset` (`MissingModelError` / `CorruptModelError` otherwise)."""
-    path = require_model(asset, models_dir)
+def open_session(path: Path, *, name: str, hint: str, providers: Sequence[str] = CUDA_FIRST) -> OnnxSession:
+    """A session on the model file at `path`, already resolved and checked by the caller. A file ONNX Runtime
+    cannot load raises `CorruptModelError` naming `name`, `path` and ending with `hint`."""
     if CUDA in providers:
         _prepare_runtime()
     options = ort.SessionOptions()
@@ -93,8 +94,14 @@ def model_session(asset: ModelAsset, models_dir: Path, providers: Sequence[str] 
     try:
         session = ort.InferenceSession(str(path), options, providers=list(providers))
     except Exception as error:
-        msg = f"model {asset.name} at {path} cannot be loaded ({error}); {pull_hint(asset.name)}"
+        msg = f"model {name} at {path} cannot be loaded ({error}); {hint}"
         raise CorruptModelError(msg) from error
-    if (warning := fallback_warning(asset.name, providers, session.get_providers())) is not None:
+    if (warning := fallback_warning(name, providers, session.get_providers())) is not None:
         logger.warning(warning)
     return session
+
+
+def model_session(asset: ModelAsset, models_dir: Path, providers: Sequence[str] = CUDA_FIRST) -> OnnxSession:
+    """A session on the verified file of `asset` (`MissingModelError` / `CorruptModelError` otherwise)."""
+    path = require_model(asset, models_dir)
+    return open_session(path, name=asset.name, hint=pull_hint(asset.name), providers=providers)

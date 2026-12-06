@@ -90,6 +90,12 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: SPG-1 tracking/domain/bytetrack.py:98 (lost_seconds below one frame period drops tracked people) (domain)
 - last seen: 2026-12-06T01:56:24Z
 
+### L-014 — When the spec requires a resource to be closed, assert the close itself with a recording double; an outcome another mechanism already guarantees, such as flushed file content, does not pin it.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `cli` · harmful: 0
+- features: m6-expression
+- evidence: M20 src/vultus/cli/run.py:235 (EVT-04 close-on-exit) (cli)
+- last seen: 2026-12-06T03:03:07Z
+
 ## Quarantined (failed when applied — ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

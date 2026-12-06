@@ -13,14 +13,92 @@ know anyone's emotions, and its code, output and docs never say it does.
 
 ## Status
 
-Pre-MVP. The foundation is in place — tooling, the shared domain kernel and every port (contract) the
-pipeline stages implement. Capture, person detection, tracking, faces and expression classification
-arrive milestone by milestone (see `.specs/PROJECT.md`).
+MVP (v0.1.0): the whole pipeline runs. People are detected (YOLOX-tiny) and tracked (ByteTrack), faces are
+found (YuNet), their expression is read by a CNN you train yourself and steadied over time, and the result is
+shown live, recorded, and written as a JSON-lines timeline.
 
 ```console
 $ uv run vlts --version
 vultus 0.1.0
 ```
+
+## Usage
+
+From a fresh clone to a timeline of expressions, in four commands:
+
+```console
+uv sync --extra train                          # environment, with PyTorch for training
+uv run vlts models pull                        # person detector, face detector, face landmarker
+uv run vlts dataset ferplus                    # FER2013 images + FER+ labels -> data/ferplus/
+uv run vlts train                              # -> models/expression/ferplus-cnn.onnx + .json card
+uv run vlts run --source webcam --events timeline.jsonl
+```
+
+`vlts run` opens a live window: each person gets a box and an ID, each visible face a box with its
+expression and confidence (`happy 87%`). Press `q` or `Esc`, or close the window, to stop. Other sources and options:
+
+```console
+uv run vlts run --source video --path clip.mp4 --record annotated.mp4 --events clip.jsonl
+uv run vlts run --source image --path photo.jpg
+uv run vlts run --source screen --monitor 1 --no-window --events screen.jsonl
+uv run vlts run --source webcam --landmarks                    # also fit face landmarks (slower)
+uv run vlts run --source webcam --no-expressions               # faces only, no expression model
+uv run vlts run --source webcam --expression-model models/expression/mine.onnx
+```
+
+- The expression model is looked for at `<models-dir>/expression/ferplus-cnn.onnx` (`--models-dir` or
+  `VLTS_MODELS_DIR`), or wherever `--expression-model` points. Without one, `vlts run` warns
+  (`run: vlts train`) and shows faces without expressions. A model whose card is missing or does not match
+  it stops the run (exit 1): the card is how the faces must be prepared, and guessing would read garbage.
+- Each person's expression is **smoothed over time**: an exponential moving average of the model's seven
+  scores with a **half-life of 0.5 s**, measured in seconds rather than frames, so a slow or uneven frame rate
+  does not change how fast it reacts. The label is the most likely expression of the smoothed scores and the
+  confidence is that expression's smoothed score. A person whose face is not visible in a frame shows no
+  expression in it; their history waits for the face to come back and is dropped when their track ends.
+
+## Event timeline (JSONL)
+
+`--events PATH` writes one JSON object per analysed frame (frames with nobody in them included), one per
+line, UTF-8, flushed line by line, so an interrupted run keeps everything up to the last frame. An existing
+file is replaced. Only numbers and labels are written, never an image or a crop.
+
+```json
+{"schema":"vultus.events/1","frame_index":12,"timestamp":0.4,"people":[{"track_id":3,"box":[100.0,60.0,150.0,110.0],"face":{"box":[110.0,70.0,140.0,100.0],"expression":"happy","confidence":0.8712}}]}
+```
+
+| Key | Meaning |
+| --- | ------- |
+| `schema` | `vultus.events/1`. Any change to a key or its meaning gets a new version. |
+| `frame_index`, `timestamp` | The frame's index from 0 and its time in seconds since the source started (3 decimals). |
+| `people[].track_id` | The person's tracking ID: stable while they are tracked, never reused in a run. |
+| `people[].box`, `face.box` | `[x1, y1, x2, y2]` in frame pixels (2 decimals). |
+| `people[].face` | `null` when no face of that person is visible in the frame. |
+| `face.expression`, `face.confidence` | The **smoothed** reading shown on screen (see Usage): one of the seven expressions and its score (4 decimals); both `null` when expressions are off or no model is trained. |
+
+One row per person per frame, with pandas:
+
+```python
+import pandas as pd
+
+rows = pd.json_normalize(
+    pd.read_json("timeline.jsonl", lines=True).to_dict("records"), "people", ["frame_index", "timestamp"]
+)
+```
+
+## Limits
+
+- **Accuracy**: the reference model reaches 0.874 accuracy on the FER+ test split (3137 faces, balanced
+  accuracy 0.779). Recall per expression: happy 0.92, surprise 0.91, neutral 0.89, angry 0.87, sad 0.76,
+  fear 0.60, disgust 0.50 (only 18 test faces). Fear and disgust are often read as something else.
+- **Input**: the model sees a 48 × 48 grey square, 1.25 × the face box, not aligned to the eyes. It was
+  trained on mostly frontal faces: turned or tilted faces and strong shadows read less reliably.
+- **Domain shift**: FER2013 is web photos. A webcam's light, angle and resolution differ; expect lower
+  accuracy than the test figure, and consider fine-tuning on your own faces (`vlts train --source folder`).
+- **Landmarks** run on the CPU (MediaPipe has no GPU support on Windows), about 10 ms per face: they are off
+  unless `--landmarks` is given.
+- **Expression is not feeling**: a smile is what a face shows. Vultus never claims to know what anyone feels.
+- **Tracking**: smoothing follows track IDs; if two people cross and the tracker swaps their IDs, their
+  readings swap with them until they settle again.
 
 ## Pretrained models
 
@@ -84,7 +162,7 @@ uv run poe heavy      # GPU / torch / real-dataset tests
 Architecture: DDD + hexagonal, one package per context (`domain/ · application/ · adapters/`), vendor
 SDKs only in adapters. Rules for contributors and agents are in [AGENTS.md](AGENTS.md).
 
-Datasets and trained weights are never committed; models will be downloaded with `vlts models pull`.
+Datasets and trained weights are never committed; pretrained models are downloaded with `vlts models pull`.
 
 ## License
 

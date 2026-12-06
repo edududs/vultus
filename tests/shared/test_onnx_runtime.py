@@ -17,6 +17,7 @@ from vultus.shared.adapters.onnx_runtime import (
     _prepare_runtime,  # pyright: ignore[reportPrivateUsage] - re-armed around the stand-in runtime
     fallback_warning,
     model_session,
+    open_session,
     ort,
 )
 from vultus.shared.domain import CorruptModelError, ModelAsset
@@ -64,6 +65,30 @@ def test_no_warning_when_the_session_got_what_was_asked(
     requested: tuple[str, ...], active: list[str]
 ) -> None:
     assert fallback_warning("detector", requested, active) is None
+
+
+def test_a_session_opens_on_any_model_path_and_names_its_tensors(tmp_path: Path) -> None:
+    path = tmp_path / "anywhere" / "model.onnx"
+    path.parent.mkdir()
+    path.write_bytes(end2end_detector(64, DETS, LABELS))
+
+    session = open_session(path, name="detector", hint="run: vlts train", providers=CPU_ONLY)
+
+    assert session.get_providers() == [CPU]
+    assert [node.name for node in session.get_inputs()] == ["input"]
+    assert [node.name for node in session.get_outputs()] == ["dets", "labels"]
+
+
+def test_an_unloadable_file_at_a_path_is_corrupt_with_the_callers_hint(tmp_path: Path) -> None:
+    path = tmp_path / "expression.onnx"
+    path.write_bytes(b"not an onnx model")
+
+    with pytest.raises(CorruptModelError) as caught:
+        open_session(path, name="ferplus-cnn", hint="run: vlts train", providers=CPU_ONLY)
+
+    message = str(caught.value)
+    assert message.startswith(f"model ferplus-cnn at {path} cannot be loaded (")
+    assert message.endswith("; run: vlts train")
 
 
 class Options(Protocol):
@@ -125,3 +150,23 @@ def test_cuda_is_really_active_on_the_gpu(tmp_path: Path, caplog: pytest.LogCapt
 
     assert session.get_providers()[0] == CUDA
     assert caplog.records == []
+
+
+def test_a_session_opened_by_path_that_falls_back_to_the_cpu_logs_the_warning(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    runtime_preparation: list[str],
+) -> None:
+    CpuOnlySession.opened.clear()
+    monkeypatch.setattr(ort, "InferenceSession", CpuOnlySession)
+    path = tmp_path / "ferplus-cnn.onnx"
+
+    with caplog.at_level(logging.WARNING):
+        open_session(path, name="ferplus-cnn", hint="run: vlts train")
+
+    assert [(r.levelno, r.getMessage()) for r in caplog.records] == [
+        (logging.WARNING, "model ferplus-cnn runs on the CPU: CUDA is unavailable (see vlts doctor)")
+    ]
+    assert CpuOnlySession.opened == [(str(path), 3, list(CUDA_FIRST))]  # CUDA first by default
+    assert runtime_preparation == ["severity 3", "preload"]
