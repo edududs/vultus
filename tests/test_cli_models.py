@@ -6,9 +6,12 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.fakes import InMemoryModelFiles
+from tests.onnx_models import install
+from vultus.cli import models as models_module
 from vultus.cli.app import app
 from vultus.cli.models import CATALOGUE, list_lines, run_pull
 from vultus.shared.domain import AssetStatus, ModelAsset, ModelCatalogue, UnknownModelError
+from vultus.tracking.adapters.models import PERSON_DETECTOR
 
 runner = CliRunner()
 MODELS = Path("models")
@@ -101,3 +104,28 @@ def test_the_models_directory_comes_from_the_environment(tmp_path: Path) -> None
 
     assert result.exit_code == 0, result.output
     assert result.output.split()[:2] == ["person-yolox-tiny", "corrupt"]
+
+
+def present_in(models_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The person model, re-pinned to stand-in bytes already in `models_dir`: pulling it needs no network."""
+    pinned = install(PERSON_DETECTOR, models_dir, b"w")
+    monkeypatch.setattr(models_module, "CATALOGUE", ModelCatalogue((pinned,)))
+    return PERSON_DETECTOR.path_in(models_dir)
+
+
+def test_models_pull_looks_in_the_models_dir_option(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = present_in(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["models", "pull", "--models-dir", str(tmp_path)])
+
+    assert (result.exit_code, result.output) == (0, f"person-yolox-tiny: present {path}\n")
+
+
+def test_models_pull_looks_in_the_models_dir_from_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = present_in(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["models", "pull"], env={"VLTS_MODELS_DIR": str(tmp_path)})
+
+    assert (result.exit_code, result.output) == (0, f"person-yolox-tiny: present {path}\n")
