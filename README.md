@@ -138,13 +138,95 @@ uv run vlts evaluate --model models/expression/ferplus-cnn.onnx
 - **The model card** (`<name>.json`, next to `<name>.onnx`) is the contract every consumer obeys: input
   `faces` float32 `[N, 1, 48, 48]` grey pixels 0–255 (BT.601 from BGR, area resize; normalisation is inside
   the model), output `scores` `[N, 7]` probabilities in the order above, the face-crop policy (a square of
-  1.25 × the face box's longer side, centred, borders replicated, not aligned), the model's SHA-256, how it
-  was trained and its test metrics.
+  1.25 × the face box's longer side, centred, borders replicated; `alignment` `none` or `eye-line`), the
+  model's SHA-256, how it was trained, its test metrics and an optional `calibration` (schema
+  `vultus.expression-model-card/2`; `/1` cards from v0.1.0 are still read).
 - Training is seeded (`--seed`): on CPU the same seed gives identical weights (tested). On GPU the run
   uses deterministic kernels; two default runs on the same RTX 4050 gave byte-identical models, but
   another GPU, driver or PyTorch build may not.
 - Reference run (defaults, seed 0, RTX 4050 6 GB, ~10 min, ~1.9 GB VRAM): FER+ test accuracy 0.874,
   balanced accuracy 0.779 — recall is weakest on the rare classes (disgust 0.50 on 18 faces, fear 0.60).
+
+## Collect your own expression data
+
+FER+ is not your webcam, your light or your face. `vlts collect` records a **take**: a guided pass over the
+seven expressions (5 s to get ready, then for each a 3 s cue and 10 s of capture) under conditions you name
+with tags. Your faces are kept only every so often (≥ 0.25 s apart and visibly changed), each as a generous
+crop (2.5 × the face box, ≤ 256 px, PNG) plus a JSON sidecar with YuNet's box and keypoints, so any crop or
+alignment can be re-applied later.
+
+```console
+uv run vlts collect --tag glasses --tag near --tag day     # one take, ~1.5 min; q or Esc discards it
+uv run vlts collect --tag no-glasses --tag far --tag lamp --camera 1
+uv run vlts collect --tag dry --expression happy --video dry.mp4   # a short take from a recorded video
+uv run vlts collect list                                   # takes x tags x faces per expression
+```
+
+- Takes accumulate under `--root` (default `data/collect`, ignored by git): `<root>/<YYYYMMDD-HHMMSS>/` holds
+  `take.json` (tags, camera, resolution, settings, counts) and `<expression>/<NNNN>.png|json`. A new take
+  never overwrites one (`-2`, `-3`… on the same second).
+- A take is written to `<root>/.staging/` and moved into place only when it completes; stopping it (`q`,
+  Esc, closing the window, Ctrl+C) or losing the camera deletes it. `list` reports leftovers of a hard kill.
+- Tag both sides of a condition (`glasses` / `no-glasses`, `near` / `far`, `day` / `lamp`): the split by take
+  holds out takes that cover each tag, and reports break accuracy down by tag.
+- During capture, go from subtle to strong and move your head a little; for neutral, keep a relaxed face.
+
+Measure on your takes. `study` scores one model under ten face crops (scale 1.0–1.5, with and without
+levelling the eyes) and names the crop with the best validation balanced accuracy; `compare` puts models side
+by side on your test takes and on FER+ test, broken down by tag and face size, and flags a model whose FER+
+accuracy falls more than 2 points below the first one's (`guardrail`).
+
+```console
+uv run vlts collect study --model models/expression/ferplus-cnn.onnx
+uv run vlts compare --model models/expression/ferplus-cnn.onnx --model models/expression/ferplus-cnn-cal.onnx
+```
+
+Calibrate a model to your takes: a temperature and a per-class bias, fitted on the validation takes of the
+split by take, travel in the model card (schema `/2`) and apply to every prediction. The model file is copied
+unchanged; the card's test metrics are FER+ test re-measured with the calibration.
+
+```console
+uv run vlts calibrate --model models/expression/ferplus-cnn.onnx --out models/expression/ferplus-cnn-cal
+uv run vlts calibrate --model models/expression/ferplus-cnn.onnx --out models/expression/crop-14 --crop-scale 1.4 --align --no-fit
+uv run vlts run --expression-model models/expression/ferplus-cnn-cal.onnx
+```
+
+Fine-tune on FER+ plus your train takes: your faces are repeated so they make about `--collected-share` of the
+training set (default 0.2), validation adds your validation takes, the test takes are never read, and the card
+records the crop used. A fine-tuned model is recalibrated with its own outputs — a calibration never moves from
+one model to another.
+
+```console
+uv run vlts train --collected data/collect --crop-scale 1.4 --align --name ferplus-own
+uv run vlts calibrate --model models/expression/ferplus-own.onnx --out models/expression/ferplus-own-cal
+```
+
+### Results on the owner's takes
+
+Session A (9 takes, 2 352 faces, all daylight; split seed 0). Test is 2 takes, 529 faces: `105823` (far,
+no glasses) and `110125` (near, glasses, another camera angle with other light and background). FER+ test has
+3 137 faces. "Fine-tuned" is the v0.1.0 recipe (60 epochs, seed 0) retrained on FER+ train plus the 5 train
+takes, which are repeated ×5.
+
+| Row | Model | Crop | T | Owner-test BA | FER+ test acc | Δ FER+ | Guardrail |
+|---|---|---|---|---|---|---|---|
+| v0.1.0 | `ferplus-cnn` | 1.25, unaligned | — | 0.414 | 0.8738 | — | |
+| best crop | `r4-crop10` | 1.0, unaligned | — | 0.484 | 0.8738 | +0.00 pp | |
+| + calibration | `r4-crop10-cal` | 1.0, unaligned | 1.741 | 0.590 | 0.8030 | −7.08 pp | **fails** |
+| fine-tuned | `r4-ft` | 1.0, unaligned | — | **0.860** | **0.8840** | +1.02 pp | |
+| fine-tuned + recalibrated | `r4-ft-cal` | 1.0, unaligned | 0.853 | 0.824 | 0.8821 | +0.83 pp | |
+
+- **Best crop:** the study picked scale 1.0, unaligned (validation BA 0.418, against 0.323 at v0.1.0's 1.25).
+  Scale 1.0 is the edge of the grid, so a tighter crop might do better still.
+- **Calibration on v0.1.0:** it moves predictions away from neutral and helps on your takes, but it costs FER+
+  7 points, which fails the guardrail.
+- **Fine-tuning** is what helps: +45 points of owner-test BA with no FER+ loss.
+- **Recalibrating the fine-tuned model** gains on validation (0.890 → 0.895) and loses on test, which looks
+  like overfitting to two validation takes.
+- **Per take:** `r4-ft` scores 0.917 on `105823` and 0.805 on the other-angle take `110125` (domain shift).
+- **Face size:** all but 4 test faces are 128 px or more, so the size breakdown says nothing yet.
+- **Rounding:** the v0.1.0 row uses the half-up crop rounding (AD-013), at most 1 px from v0.1.0's own on exact
+  ties.
 
 ## Development
 

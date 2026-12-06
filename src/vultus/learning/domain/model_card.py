@@ -16,10 +16,15 @@ from numpy.typing import NDArray
 from vultus.shared.domain import BoundingBox, Expression, InvalidValueError
 
 from .arrays import CLASS_COUNT, MODEL_SIDE
+from .calibration import Calibration
+from .json_fields import JsonFields
 from .metrics import ConfusionMatrix
 from .training import TrainingConfig, TrainingSummary
 
-CARD_SCHEMA = "vultus.expression-model-card/1"
+CARD_SCHEMA = "vultus.expression-model-card/2"
+"""Written from R4: `/1` plus `calibration` and `face_crop.alignment` (in place of `aligned`)."""
+CARD_SCHEMA_V1 = "vultus.expression-model-card/1"
+ALIGNMENTS = {False: "none", True: "eye-line"}
 CLASS_NAMES = tuple(expression.value for expression in Expression)
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -54,7 +59,8 @@ class ModelInterface:
 @dataclass(frozen=True, slots=True)
 class FaceCropPolicy:
     """How to cut a face out of a frame before resizing it: a square centred on the face box, `scale`
-    times its longer side; pixels outside the frame are filled per `border`; no landmark alignment."""
+    times its longer side; pixels outside the frame are filled per `border`; when `aligned`, the square is
+    turned about the box centre to level the eyes (CRP-02)."""
 
     scale: float = 1.25
     border: str = "replicate"
@@ -106,6 +112,8 @@ class ExpressionModelCard:
     crop: FaceCropPolicy
     training: TrainingProvenance
     test: CardMetrics
+    calibration: Calibration | None = None
+    """Applied to every prediction when present (CRD-02); `test` was measured with it."""
 
     def __post_init__(self) -> None:
         _require(bool(self.name), "name must not be empty")
@@ -146,8 +154,9 @@ class ExpressionModelCard:
                 "centre": "face box centre",
                 "scale": crop.scale,
                 "border": crop.border,
-                "aligned": crop.aligned,
+                "alignment": ALIGNMENTS[crop.aligned],
             },
+            "calibration": None if self.calibration is None else self.calibration.to_json_dict(),
             "training": {
                 "dataset": training.dataset,
                 "config": _config_dict(training.config),
@@ -178,70 +187,89 @@ class ExpressionModelCard:
 
     @classmethod
     def from_json_dict(cls, data: Mapping[str, object]) -> "ExpressionModelCard":
-        """Read a card; a different schema, class order or fixed tensor layout is refused (EXP-04)."""
-        _require(data.get("schema") == CARD_SCHEMA, f"unknown card schema {data.get('schema')!r}")
+        """Reads a `/2` or `/1` card; refuses another schema, class order or tensor layout (EXP-04)."""
+        schema = data.get("schema")
+        _require(schema in {CARD_SCHEMA, CARD_SCHEMA_V1}, f"unknown card schema {schema!r}")
         _require(
             data.get("classes") == list(CLASS_NAMES),
             f"classes must be {list(CLASS_NAMES)} (AD-012), got {data.get('classes')!r}",
         )
-        model, inputs, output = _section(data, "model"), _section(data, "input"), _section(data, "output")
-        side = _int(inputs, "input", "shape", index=2)
+        card = JsonFields(data, "card field")
+        model, inputs, output = card.section("model"), card.section("input"), card.section("output")
+        shape = inputs.items("shape")
+        _require(len(shape) == 4, "card field input.shape must be [N, 1, side, side]")  # noqa: PLR2004 - NCHW
+        side = _as_int(shape[2], "card field input.shape[2]")
         _require(
-            inputs.get("shape") == [None, 1, side, side] and inputs.get("layout") == "NCHW",
+            shape == [None, 1, side, side] and inputs.text("layout") == "NCHW",
             "input must be NCHW [N, 1, side, side]",
         )
         _require(
-            inputs.get("dtype") == "float32" and output.get("dtype") == "float32", "tensors must be float32"
+            inputs.text("dtype") == "float32" and output.text("dtype") == "float32", "tensors must be float32"
         )
-        _require(output.get("shape") == [None, CLASS_COUNT], f"output must be [N, {CLASS_COUNT}]")
-        value_range = _list(inputs, "input", "value_range")
-        crop, training, test = _section(data, "face_crop"), _section(data, "training"), _section(data, "test")
-        config = _section(training, "config")
+        _require(output.items("shape") == [None, CLASS_COUNT], f"output must be [N, {CLASS_COUNT}]")
+        value_max = inputs.numbers("value_range", 2)[1]
+        crop, training, test = card.section("face_crop"), card.section("training"), card.section("test")
+        calibration = card.value("calibration") if schema == CARD_SCHEMA else None
+        config, summary = training.section("config"), training
         return cls(
-            name=_str(data, "card", "name"),
-            model_file=_str(model, "model", "file"),
-            model_sha256=_str(model, "model", "sha256"),
+            name=card.text("name"),
+            model_file=model.text("file"),
+            model_sha256=model.text("sha256"),
             interface=ModelInterface(
-                input_name=_str(inputs, "input", "name"),
-                output_name=_str(output, "output", "name"),
+                input_name=inputs.text("name"),
+                output_name=output.text("name"),
                 side=side,
-                value_max=_number(value_range, "input", "value_range", 1),
-                grey_conversion=_str(inputs, "input", "grey_conversion"),
-                resize=_str(inputs, "input", "resize"),
+                value_max=value_max,
+                grey_conversion=inputs.text("grey_conversion"),
+                resize=inputs.text("resize"),
             ),
             crop=FaceCropPolicy(
-                scale=_float(crop, "face_crop", "scale"),
-                border=_str(crop, "face_crop", "border"),
-                aligned=_bool(crop, "face_crop", "aligned"),
+                scale=crop.number("scale"),
+                border=crop.text("border"),
+                aligned=_aligned(crop, schema == CARD_SCHEMA),
             ),
             training=TrainingProvenance(
-                dataset=_str(training, "training", "dataset"),
+                dataset=training.text("dataset"),
                 config=TrainingConfig(
-                    epochs=_int(config, "config", "epochs"),
-                    batch_size=_int(config, "config", "batch_size"),
-                    learning_rate=_float(config, "config", "learning_rate"),
-                    weight_decay=_float(config, "config", "weight_decay"),
-                    label_smoothing=_float(config, "config", "label_smoothing"),
-                    class_weight_power=_float(config, "config", "class_weight_power"),
-                    seed=_int(config, "config", "seed"),
+                    epochs=config.integer("epochs"),
+                    batch_size=config.integer("batch_size"),
+                    learning_rate=config.number("learning_rate"),
+                    weight_decay=config.number("weight_decay"),
+                    label_smoothing=config.number("label_smoothing"),
+                    class_weight_power=config.number("class_weight_power"),
+                    seed=config.integer("seed"),
                 ),
                 summary=TrainingSummary(
-                    best_epoch=_int(training, "training", "best_epoch"),
-                    best_val_accuracy=_float(training, "training", "best_val_accuracy"),
-                    epochs=_int(training, "training", "epochs"),
-                    device=_str(training, "training", "device"),
+                    best_epoch=summary.integer("best_epoch"),
+                    best_val_accuracy=summary.number("best_val_accuracy"),
+                    epochs=summary.integer("epochs"),
+                    device=summary.text("device"),
                 ),
-                versions=_versions(_section(training, "versions")),
+                versions=_versions(training.section("versions")),
             ),
-            test=CardMetrics(
-                split=_str(test, "test", "split"),
-                confusion=ConfusionMatrix(_matrix(test)),
-            ),
+            test=CardMetrics(split=test.text("split"), confusion=ConfusionMatrix(_matrix(test))),
+            calibration=None
+            if calibration is None
+            else Calibration.from_json_dict(calibration, "card field calibration"),
         )
 
 
-def _versions(versions: Mapping[str, object]) -> tuple[tuple[str, str], ...]:
-    return tuple((key, _str(versions, "versions", key)) for key in sorted(versions))
+def _aligned(crop: JsonFields, v2: bool) -> bool:  # noqa: FBT001 - which schema's field
+    if not v2:
+        aligned = crop.value("aligned")
+        _require(isinstance(aligned, bool), "card field face_crop.aligned must be a boolean")
+        return cast("bool", aligned)
+    alignment = crop.text("alignment")
+    known = {name: aligned for aligned, name in ALIGNMENTS.items()}
+    _require(
+        alignment in known,
+        f"card field face_crop.alignment must be one of {sorted(known)}, got {alignment!r}",
+    )
+    return known[alignment]
+
+
+def _versions(versions: JsonFields) -> tuple[tuple[str, str], ...]:
+    return tuple((key, versions.text(key)) for key in sorted(versions.keys()))
 
 
 def _config_dict(config: TrainingConfig) -> Json:
@@ -256,72 +284,18 @@ def _config_dict(config: TrainingConfig) -> Json:
     }
 
 
-# --- Reading untyped JSON: each helper names the field it refuses ------------------------------------
-
-
-def _field(data: Mapping[str, object], where: str, key: str) -> object:
-    _require(key in data, f"card field {where}.{key} is missing")
-    return data[key]
-
-
-def _section(data: Mapping[str, object], key: str) -> Mapping[str, object]:
-    value = _field(data, "card", key)
-    _require(isinstance(value, dict), f"card field {key} must be an object")
-    return cast("Mapping[str, object]", value)
-
-
-def _list(data: Mapping[str, object], where: str, key: str) -> list[object]:
-    value = _field(data, where, key)
-    _require(isinstance(value, list), f"card field {where}.{key} must be a list")
-    return cast("list[object]", value)
-
-
-def _str(data: Mapping[str, object], where: str, key: str) -> str:
-    value = _field(data, where, key)
-    _require(isinstance(value, str), f"card field {where}.{key} must be a string")
-    return cast("str", value)
-
-
-def _bool(data: Mapping[str, object], where: str, key: str) -> bool:
-    value = _field(data, where, key)
-    _require(isinstance(value, bool), f"card field {where}.{key} must be a boolean")
-    return cast("bool", value)
-
-
 def _as_int(value: object, name: str) -> int:
-    _require(isinstance(value, int) and not isinstance(value, bool), f"card field {name} must be an integer")
+    _require(isinstance(value, int) and not isinstance(value, bool), f"{name} must be an integer")
     return cast("int", value)
 
 
-def _int(data: Mapping[str, object], where: str, key: str, index: int | None = None) -> int:
-    if index is None:
-        return _as_int(_field(data, where, key), f"{where}.{key}")
-    values = _list(data, where, key)
-    _require(len(values) > index, f"card field {where}.{key} is too short")
-    return _as_int(values[index], f"{where}.{key}[{index}]")
-
-
-def _number(values: list[object], where: str, key: str, index: int) -> float:
-    _require(len(values) > index, f"card field {where}.{key} is too short")
-    value = values[index]
-    _require(
-        isinstance(value, int | float) and not isinstance(value, bool),
-        f"card field {where}.{key}[{index}] must be a number",
-    )
-    return float(cast("float", value))
-
-
-def _float(data: Mapping[str, object], where: str, key: str) -> float:
-    return _number([_field(data, where, key)], where, key, 0)
-
-
-def _matrix(test: Mapping[str, object]) -> NDArray[np.int64]:
-    rows = _list(test, "test", "confusion")
+def _matrix(test: JsonFields) -> NDArray[np.int64]:
+    rows = test.items("confusion")
     _require(len(rows) == CLASS_COUNT, f"card field test.confusion must have {CLASS_COUNT} rows")
     counts: list[list[int]] = []
     for row in rows:
         _require(isinstance(row, list), "card field test.confusion must hold lists")
         cells = cast("list[object]", row)
         _require(len(cells) == CLASS_COUNT, f"card field test.confusion rows must have {CLASS_COUNT} cells")
-        counts.append([_as_int(cell, "test.confusion") for cell in cells])
+        counts.append([_as_int(cell, "card field test.confusion") for cell in cells])
     return np.array(counts, dtype=np.int64)

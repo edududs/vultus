@@ -96,6 +96,36 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: M20 src/vultus/cli/run.py:235 (EVT-04 close-on-exit) (cli)
 - last seen: 2026-12-06T03:03:07Z
 
+### L-015 — When two data sources have equal sizes, a length assertion cannot tell them apart: make each source's samples distinguishable and assert which samples went in.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `tests` · harmful: 0
+- features: r4-collect-finetune
+- evidence: M19 cli/own_data.py (tests)
+- last seen: 2026-12-06T05:59:30Z
+
+### L-016 — Every except branch with a side effect (cleanup, discard) needs its own test raising that exception type, not only the most common one.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `cli` · harmful: 0
+- features: r4-collect-finetune
+- evidence: M20 cli/collect.py (cli)
+- last seen: 2026-12-06T05:59:30Z
+
+### L-017 — A parameterised formula needs one hand-computed value at a non-trivial parameter on an uneven input; identity and uniform-input cases cannot see the parameter.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `domain` · harmful: 0
+- features: r4-collect-finetune
+- evidence: M08 learning/domain/calibration.py (domain)
+- last seen: 2026-12-06T05:59:31Z
+
+### L-018 — When a command applies per-item settings, the test must give the items different settings and data on which those settings change the outcome.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `tests` · harmful: 0
+- features: r4-collect-finetune
+- evidence: M23 cli/compare.py (tests)
+- last seen: 2026-12-06T05:59:31Z
+
+### L-019 — A spec that says round must state how halves round, and the tests need a case with a fractional part of .5 or more.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `spec` · harmful: 0
+- features: r4-collect-finetune
+- evidence: FTN-01 repeat_factor (spec)
+- last seen: 2026-12-06T05:59:31Z
+
 ## Quarantined (failed when applied — ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

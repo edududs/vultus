@@ -1,5 +1,7 @@
 """XPR-02: the whole-pixel square of a face crop and its replicated border."""
 
+import math
+
 import cv2
 import numpy as np
 import pytest
@@ -47,9 +49,35 @@ def test_a_square_inside_the_image_is_cut_unchanged() -> None:
 def test_a_pixel_square_has_the_rounded_side_and_stays_centred(cx: float, cy: float, side: float) -> None:
     square = pixel_square(BoundingBox(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2))
 
-    assert square.side == max(1, round(side))
-    assert abs(square.x + square.side / 2 - cx) <= 0.5 + 1e-9  # half a pixel, plus the box's float error
-    assert abs(square.y + square.side / 2 - cy) <= 0.5 + 1e-9
+    assert square.side == max(1, math.floor(side + 0.5 + 1e-6))
+    assert abs(square.x + square.side / 2 - cx) <= 0.5 + 1e-6  # half a pixel, plus the tie tolerance
+    assert abs(square.y + square.side / 2 - cy) <= 0.5 + 1e-6
+
+
+quarters = st.integers(-2000, 2000).map(lambda q: q / 4)  # exact in binary: no float error in the shift
+
+
+@given(
+    quarters,
+    quarters,
+    st.integers(2, 1200).map(lambda q: q / 4),
+    st.integers(-400, 400),
+    st.integers(-400, 400),
+)
+def test_a_whole_pixel_shift_of_the_box_shifts_its_square_alike(
+    x: float, y: float, side: float, dx: int, dy: int
+) -> None:
+    """CRP-03: a crop re-cut from a stored crop (the frame shifted by its origin) covers the same pixels."""
+    square = pixel_square(BoundingBox(x, y, x + side, y + side))
+    shifted = pixel_square(BoundingBox(x + dx, y + dy, x + side + dx, y + side + dy))
+    assert shifted == PixelSquare(square.x + dx, square.y + dy, square.side)
+
+
+def test_halves_round_up_wherever_the_box_is() -> None:
+    """The second box is the first moved by (50, 45); rounding halves to even would put the first square at
+    y -8 and the second at 38 - 45 = -7, a pixel apart."""
+    assert pixel_square(BoundingBox(-12.5, -7.5, 62.5, 67.5)) == PixelSquare(-12, -7, 75)
+    assert pixel_square(BoundingBox(37.5, 37.5, 112.5, 112.5)) == PixelSquare(38, 38, 75)
 
 
 def test_a_pixel_square_takes_the_longer_side_of_its_box() -> None:

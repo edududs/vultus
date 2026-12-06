@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from vultus.output.domain import SinkSignal
+from vultus.output.domain import Cue, SinkSignal
 from vultus.shared.domain import Frame, SceneAnalysis
 
 
@@ -28,4 +28,16 @@ class EventSink(Protocol):
 
     def close(self) -> None:
         """Flush and release the destination. Idempotent."""
+        ...
+
+
+class CueDisplay(Protocol):
+    """The guided-collection window: the live image with the cue of the moment (COL-01)."""
+
+    def show(self, frame: Frame, cue: Cue) -> SinkSignal:
+        """Show `frame` with `cue`; `STOP` when the user asked to stop (`q`, Esc, window closed)."""
+        ...
+
+    def close(self) -> None:
+        """Release the window. Idempotent."""
         ...

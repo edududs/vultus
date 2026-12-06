@@ -8,12 +8,15 @@ from numpy.typing import NDArray
 from vultus.learning.domain import (
     EpochReport,
     ExpressionModelCard,
+    KeptFace,
     LabelledArrays,
     LabelledSample,
+    TakeMeta,
+    TakeSummary,
     TrainingConfig,
     TrainingSummary,
 )
-from vultus.shared.domain import Expression
+from vultus.shared.domain import BoundingBox, Expression, Frame
 
 
 class LabelledDataset(Protocol):
@@ -82,4 +85,35 @@ class ModelStore(Protocol):
 
     def save_card(self, card: ExpressionModelCard) -> Path:
         """Write `card` as JSON next to its model; returns the card's path."""
+        ...
+
+
+class TakeWriter(Protocol):
+    """Stores the faces of one take as they are kept. Nothing it writes is visible to readers of the take
+    root until `finish`; `discard` leaves no trace (TAK-02, TAK-03)."""
+
+    def add(self, frame: Frame, face: KeptFace) -> None:
+        """Store `face`, cut out of `frame`, as the next face of its expression (TAK-01)."""
+        ...
+
+    def kept(self, expression: Expression) -> int:
+        """How many faces of `expression` this take holds so far."""
+        ...
+
+    def finish(self, summary: TakeSummary) -> TakeMeta:
+        """Record the take and make it visible as one complete take; returns what was recorded."""
+        ...
+
+    def discard(self) -> None:
+        """Delete everything this take wrote. Idempotent; a no-op after `finish`."""
+        ...
+
+
+class FaceCropper(Protocol):
+    """Turns a face in an image into the model's input pixels, the way the model card says (CRP-01..03)."""
+
+    def crop(
+        self, image: NDArray[np.uint8], box: BoundingBox, keypoints: NDArray[np.float32]
+    ) -> NDArray[np.uint8]:
+        """The `side x side` grey pixels of the face at `box` (5 keypoints, same pixels) in BGR `image`."""
         ...

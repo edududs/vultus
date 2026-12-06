@@ -7,6 +7,8 @@ from vultus import __version__
 from vultus.cli.doctor import doctor
 from vultus.cli.run import run
 
+from .collect import register as register_collect
+from .compare import register as register_compare
 from .learning import register as register_learning
 from .models import register as register_models
 
@@ -35,6 +37,8 @@ app.command()(doctor)
 
 
 register_learning(app)
+register_collect(app)
+register_compare(app)
 register_models(app)
 
 

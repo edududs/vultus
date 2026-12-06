@@ -10,15 +10,23 @@ from typing import Annotated
 
 import typer
 
+from vultus.cli.own_data import FERPLUS_DATASET, OwnTraining, with_own_takes
 from vultus.learning.adapters.image_folder import ImageFolderDataset
 from vultus.learning.adapters.npz_dataset import NpzLabelledDataset
 from vultus.learning.application.datasets import Subset, materialise
 from vultus.learning.application.errors import DatasetError
 from vultus.learning.application.evaluation import evaluate as evaluate_model
 from vultus.learning.application.ports import LabelledDataset
-from vultus.learning.application.training import TrainingJob, train_model
-from vultus.learning.domain import ConfusionMatrix, EpochReport, TrainingConfig, stratified_holdout
-from vultus.shared.domain import Expression, VultusError
+from vultus.learning.application.training import DEFAULT_CROP, TrainingJob, train_model
+from vultus.learning.domain import (
+    MAX_OWN_SHARE,
+    ConfusionMatrix,
+    EpochReport,
+    FaceCropPolicy,
+    TrainingConfig,
+    stratified_holdout,
+)
+from vultus.shared.domain import Expression, InvalidValueError, VultusError
 
 _TRAIN_EXTRA_HINT = "install the train extra: uv sync --extra train"
 FERPLUS_ROOT = Path("data/ferplus")
@@ -159,15 +167,21 @@ def training_job(  # noqa: PLR0913 - one parameter per CLI option
     test_path: Path | None,
     name: str,
     config: TrainingConfig,
+    own: OwnTraining | None = None,
 ) -> TrainingJob:
-    """The datasets of a training run: FER+ splits, or an image folder with a held-out validation share
-    (or `val_path`) and an optional `test_path` (else the validation set stands in for the test)."""
+    """The datasets of a training run: FER+ splits (plus the owner's takes, `own`), or an image folder with a
+    held-out validation share (or `val_path`) and an optional `test_path` (else validation stands in)."""
     if source is Source.FERPLUS:
         root = path or FERPLUS_ROOT
         train_set, validation, test = (NpzLabelledDataset(root / f"{split.value}.npz") for split in Split)
-        return TrainingJob(
-            name, "FER2013 images + FER+ majority labels", "ferplus/test", train_set, validation, test, config
-        )
+        if own is not None:
+            return with_own_takes(
+                own, name=name, train=train_set, validation=validation, test=test, config=config
+            )
+        return TrainingJob(name, FERPLUS_DATASET, "ferplus/test", train_set, validation, test, config)
+    if own is not None:
+        msg = "--collected trains on FER+ plus the takes: use --source ferplus"
+        raise DatasetError(msg)
     if path is None:
         msg = "--source folder needs --path <root>/<expression>/*.png"
         raise DatasetError(msg)
@@ -182,6 +196,27 @@ def training_job(  # noqa: PLR0913 - one parameter per CLI option
                            ImageFolderDataset(test_path), config)  # fmt: skip
     return TrainingJob(name, f"image folder {path}", "validation (no test set given)", train_set, validation,
                        validation, config)  # fmt: skip
+
+
+def own_training(
+    collected: Path | None,
+    *,
+    share: float,
+    crop_scale: float,
+    align: bool,
+    split_seed: int,
+) -> OwnTraining | None:
+    """The `--collected` options, checked before any data is read (exit 2 when impossible)."""
+    if collected is None:
+        return None
+    if not 0.0 < share <= MAX_OWN_SHARE:
+        msg = f"must be in (0, {MAX_OWN_SHARE}], got {share}"
+        raise typer.BadParameter(msg, param_hint="--collected-share")
+    try:
+        crop = FaceCropPolicy(scale=crop_scale, aligned=align)
+    except InvalidValueError as error:
+        raise typer.BadParameter(str(error), param_hint="--crop-scale") from error
+    return OwnTraining(collected, share, crop, split_seed)
 
 
 def _print_epoch(report: EpochReport, epochs: int) -> None:
@@ -209,11 +244,23 @@ def train(  # noqa: PLR0913 - one parameter per CLI option
     learning_rate: Annotated[float, typer.Option(help="Peak learning rate.")] = DEFAULTS.learning_rate,
     seed: Annotated[int, typer.Option(min=0)] = DEFAULTS.seed,
     device: Annotated[Device, typer.Option(help="auto: CUDA when PyTorch sees it, else CPU.")] = Device.AUTO,
+    collected: Annotated[
+        Path | None, typer.Option(help="Also train on your takes under this root (FER+ source).")
+    ] = None,
+    collected_share: Annotated[
+        float, typer.Option(help="About this share of training faces are yours, in (0, 0.9].")
+    ] = 0.2,
+    crop_scale: Annotated[float, typer.Option(help="--collected: face crop scale.")] = DEFAULT_CROP.scale,
+    align: Annotated[bool, typer.Option("--align/--no-align", help="--collected: level the eyes.")] = False,
+    split_seed: Annotated[int, typer.Option(min=0, help="--collected: seed of the split by take.")] = 0,
 ) -> None:
     """Train the expression CNN, export it to ONNX and write its model card next to it."""
     if not 0.0 < val_fraction <= MAX_VAL_FRACTION:
         message = f"--val-fraction must be in (0, {MAX_VAL_FRACTION}], got {val_fraction}"
         raise _fail(message)
+    own = own_training(
+        collected, share=collected_share, crop_scale=crop_scale, align=align, split_seed=split_seed
+    )
     try:
         from vultus.learning.adapters.model_store import FileModelStore  # noqa: PLC0415
         from vultus.learning.adapters.onnx_scorer import OnnxExpressionScorer  # noqa: PLC0415
@@ -225,7 +272,7 @@ def train(  # noqa: PLR0913 - one parameter per CLI option
         config = TrainingConfig(epochs=epochs, batch_size=batch_size, learning_rate=learning_rate, seed=seed)
         job = training_job(
             source=source, path=path, val_path=val_path, val_fraction=val_fraction, test_path=test_path,
-            name=name, config=config,
+            name=name, config=config, own=own,
         )  # fmt: skip
         if device is Device.AUTO and trainer.device == "cpu":
             typer.echo("warning: PyTorch sees no CUDA device; training on the CPU will be slow")

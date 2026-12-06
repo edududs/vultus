@@ -10,11 +10,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
-import cv2
 import numpy as np
 
+from vultus.face.adapters.crop import FacePixels
 from vultus.face.adapters.models import TRAIN_HINT
-from vultus.face.domain import ExpressionPrediction, Face, pixel_square, replicate_crop
+from vultus.face.domain import ExpressionPrediction, Face
 from vultus.learning.domain import CLASS_COUNT, ExpressionModelCard, ModelInterface
 from vultus.shared.adapters.files import sha256_of
 from vultus.shared.adapters.onnx_runtime import CUDA_FIRST, OnnxSession, open_session
@@ -27,12 +27,13 @@ _PIXEL_MAX = 255.0
 
 
 class OnnxExpressionClassifier:
-    """Crops each face as the card says, batches the crops and reads them in one ONNX Runtime call."""
+    """Prepares each face as the card says (`FacePixels`), batches them, runs one ONNX Runtime call."""
 
     def __init__(self, session: OnnxSession, card: ExpressionModelCard) -> None:
         self._session = session
         self._card = card
         self._scale = card.interface.value_max / _PIXEL_MAX
+        self._pixels = FacePixels(card.crop, card.interface)
 
     @property
     def card(self) -> ExpressionModelCard:
@@ -41,19 +42,19 @@ class OnnxExpressionClassifier:
     def classify(self, frame: Frame, faces: Sequence[Face]) -> Sequence[ExpressionPrediction]:
         if not faces:
             return []
-        interface, crop = self._card.interface, self._card.crop
+        interface = self._card.interface
         side = interface.side
         batch = np.empty((len(faces), 1, side, side), dtype=np.float32)
         for row, face in enumerate(faces):
-            pixels = replicate_crop(frame.image, pixel_square(crop.crop_box(face.box)))
-            grey = cv2.cvtColor(pixels, cv2.COLOR_BGR2GRAY)
-            batch[row, 0] = cv2.resize(grey, (side, side), interpolation=cv2.INTER_AREA)
+            batch[row, 0] = self._pixels.crop(frame.image, face.box, face.keypoints)
         batch *= self._scale
         outputs = self._session.run([interface.output_name], {interface.input_name: batch})
         scores = np.asarray(outputs[0], dtype=np.float32)
         if scores.shape != (len(faces), CLASS_COUNT):
             msg = f"model {self._card.name} returned scores of shape {scores.shape} for {len(faces)} faces"
             raise CorruptModelError(msg)
+        if self._card.calibration is not None:  # CRD-02: smoothing then works on calibrated scores
+            scores = self._card.calibration.apply(scores)
         return [ExpressionPrediction(row) for row in scores]
 
 
@@ -83,8 +84,6 @@ def card_problems(card: ExpressionModelCard, model_sha256: str) -> list[str]:
     problems: list[str] = []
     if card.model_sha256 != model_sha256:
         problems.append(f"it is for a model with sha256 {card.model_sha256}, not {model_sha256}")
-    if card.crop.aligned:
-        problems.append("it asks for aligned faces, which are not implemented")
     if card.crop.border != REPLICATE:
         problems.append(f"it asks for border {card.crop.border!r}, only {REPLICATE!r} is implemented")
     if card.interface.grey_conversion != IMPLEMENTED.grey_conversion:

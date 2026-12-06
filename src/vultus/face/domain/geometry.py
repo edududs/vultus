@@ -96,11 +96,23 @@ class PixelSquare:
             raise InvalidValueError(msg)
 
 
+_TIE = 1e-6
+"""Within this of a half pixel counts as the half: a box centre recomputed in floats (7.9999999999 for 8)
+must not round the other way."""
+
+
+def _round_half_up(value: float) -> int:
+    return math.floor(value + 0.5 + _TIE)
+
+
 def pixel_square(box: BoundingBox) -> PixelSquare:
-    """The whole-pixel square nearest a square box: side `max(1, round(longer side))`, centred on the box."""
-    side = max(1, round(max(box.width, box.height)))
+    """The whole-pixel square nearest a square box: side `max(1, longer side rounded)`, centred on the box.
+
+    Halves round up, not to even, and float noise cannot move a half: a whole-pixel shift of the box shifts
+    the square alike, so a face re-cropped from a stored crop lands on the frame's pixels (CRP-03)."""
+    side = max(1, _round_half_up(max(box.width, box.height)))
     cx, cy = box.center
-    return PixelSquare(round(cx - side / 2), round(cy - side / 2), side)
+    return PixelSquare(_round_half_up(cx - side / 2), _round_half_up(cy - side / 2), side)
 
 
 def replicate_crop(image: NDArray[np.uint8], square: PixelSquare) -> NDArray[np.uint8]:

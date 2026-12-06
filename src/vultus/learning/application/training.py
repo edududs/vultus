@@ -21,6 +21,8 @@ from .evaluation import evaluate
 from .ports import ExpressionScorer, ExpressionTrainer, LabelledDataset, ModelStore
 
 PARITY_SAMPLES = 256
+DEFAULT_CROP = FaceCropPolicy()
+"""v0.1.0's crop: FER+ faces come cropped, so a FER+-only run records it unchanged."""
 PARITY_TOLERANCE = 1e-4
 """ONNX and PyTorch probabilities must agree within this, and on every top-1 (EXP-02)."""
 
@@ -36,6 +38,8 @@ class TrainingJob:
     validation: LabelledDataset
     test: LabelledDataset
     config: TrainingConfig
+    crop: FaceCropPolicy = DEFAULT_CROP
+    """How the run's own faces were cropped, and so how the model must be fed (FTN-02)."""
 
 
 def check_parity(
@@ -82,7 +86,7 @@ def train_model(
         model_file=path.name,
         model_sha256=store.digest(path),
         interface=ModelInterface(),
-        crop=FaceCropPolicy(),
+        crop=job.crop,
         training=TrainingProvenance(job.dataset, job.config, summary, trainer.versions),
         test=CardMetrics(job.test_split, confusion),
     )

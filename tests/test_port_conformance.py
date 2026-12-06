@@ -14,8 +14,11 @@ from tests.fakes import (
     FixedFaceLandmarker,
     InMemoryLabelledDataset,
     ListFrameSource,
+    MeanCropper,
     RecordingEventSink,
     RecordingFrameSink,
+    RecordingTakeWriter,
+    ScriptedCueDisplay,
     ScriptedFaceDetector,
     ScriptedPersonDetector,
 )
@@ -25,11 +28,13 @@ from vultus.face.domain import Face
 from vultus.learning.application.ports import (
     ExpressionScorer,
     ExpressionTrainer,
+    FaceCropper,
     LabelledDataset,
     ModelStore,
+    TakeWriter,
 )
 from vultus.learning.domain import LabelledSample
-from vultus.output.application.ports import EventSink, FrameSink
+from vultus.output.application.ports import CueDisplay, EventSink, FrameSink
 from vultus.runtime.application.ports import PipelineRunner
 from vultus.runtime.application.sequential import SequentialPipelineRunner
 from vultus.shared.domain import BoundingBox, Expression, Frame
@@ -52,6 +57,9 @@ PORTS: tuple[type, ...] = (
     ExpressionScorer,
     ModelStore,
     PipelineRunner,
+    TakeWriter,
+    CueDisplay,
+    FaceCropper,
 )
 
 
@@ -90,6 +98,9 @@ def test_every_port_has_a_fake_that_implements_it() -> None:
         ExpressionClassifier,
         LabelledDataset,
         PipelineRunner,
+        TakeWriter,
+        CueDisplay,
+        FaceCropper,
     ] = (
         ListFrameSource([]),
         RecordingFrameSink(),
@@ -101,8 +112,11 @@ def test_every_port_has_a_fake_that_implements_it() -> None:
         ConstantExpressionClassifier(Expression.NEUTRAL),
         InMemoryLabelledDataset([]),
         SequentialPipelineRunner(),
+        RecordingTakeWriter(),
+        ScriptedCueDisplay(),
+        MeanCropper(),
     )
-    assert len(fakes) == 10
+    assert len(fakes) == 13
 
 
 def test_frame_source_returns_none_for_good_once_exhausted() -> None:

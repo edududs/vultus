@@ -1,8 +1,10 @@
 """XPR-01..06: the ONNX expression classifier crops, batches and reads faces as its model card says, and
 refuses a card it cannot honour."""
 
+import dataclasses
 import inspect
 import json
+import math
 from pathlib import Path
 from typing import cast
 
@@ -18,7 +20,7 @@ from vultus.face.adapters.expression import (
     read_model_card,
 )
 from vultus.face.domain import Face
-from vultus.learning.domain import ExpressionModelCard, FaceCropPolicy, ModelInterface
+from vultus.learning.domain import Calibration, ExpressionModelCard, FaceCropPolicy, ModelInterface
 from vultus.shared.adapters.files import sha256_of
 from vultus.shared.adapters.onnx_runtime import CPU_ONLY, CUDA_FIRST
 from vultus.shared.domain import CorruptModelError, Expression, Frame, MissingModelError
@@ -43,8 +45,8 @@ def expected_crop(frame: Frame, face: Face, side: int = 48) -> np.ndarray:
     """XPR-02 built independently: OpenCV's replicate border around the frame, the card's square, BT.601 grey,
     area resize."""
     box = FaceCropPolicy(scale=1.25).crop_box(face.box)
-    size = max(1, round(box.width))
-    x, y = round(box.center[0] - size / 2), round(box.center[1] - size / 2)
+    size = max(1, math.floor(box.width + 0.5))  # nearest whole pixel, halves up (CRP-03)
+    x, y = math.floor(box.center[0] - size / 2 + 0.5), math.floor(box.center[1] - size / 2 + 0.5)
     pad = 200
     bordered = cv2.copyMakeBorder(frame.image, pad, pad, pad, pad, cv2.BORDER_REPLICATE)
     square = bordered[pad + y : pad + y + size, pad + x : pad + x + size]
@@ -166,9 +168,9 @@ def flip_last_digit(data: dict[str, object]) -> None:
 
 BROKEN_CARDS: dict[str, tuple[CardEdit, str]] = {
     "classes": (lambda d: d.update(classes=[e.value for e in reversed(Expression)]), "classes must be"),
-    "schema": (lambda d: d.update(schema="vultus.expression-model-card/2"), "unknown card schema"),
+    "schema": (lambda d: d.update(schema="vultus.expression-model-card/3"), "unknown card schema"),
     "sha256": (flip_last_digit, "it is for a model with sha256"),
-    "aligned": (lambda d: section(d, "face_crop").update(aligned=True), "aligned faces"),
+    "alignment": (lambda d: section(d, "face_crop").update(alignment="by-nose"), "'by-nose'"),
     "border": (lambda d: section(d, "face_crop").update(border="constant"), "border 'constant'"),
     "grey": (lambda d: section(d, "input").update(grey_conversion="BT.709"), "grey conversion 'BT.709'"),
     "resize": (lambda d: section(d, "input").update(resize="cv2.INTER_LINEAR"), "resize 'cv2.INTER_LINEAR'"),
@@ -237,3 +239,32 @@ def test_a_model_file_onnx_runtime_cannot_load_is_corrupt(tmp_path: Path) -> Non
 def test_sessions_ask_for_cuda_first_by_default() -> None:
     """XPR-06 (the real provider is checked by the heavy test)."""
     assert inspect.signature(open_expression_classifier).parameters["providers"].default == CUDA_FIRST
+
+
+# --- calibration (CRD-02) ------------------------------------------------------------------------------
+
+CALIBRATION = Calibration(2.0, np.array([0, 0, 0, 1.5, 0, 0, -1.5], dtype=np.float32), "takes/validation", 40)
+
+
+def test_a_calibrated_card_turns_every_prediction_into_calibrated_scores(tmp_path: Path) -> None:
+    session = RecordingExpressionSession()  # uniform probabilities: calibrated, softmax(bias) exactly
+    calibrated = dataclasses.replace(card(write_expression_model(tmp_path)), calibration=CALIBRATION)
+
+    predictions = OnnxExpressionClassifier(session, calibrated).classify(NOISE, [CENTRE, CORNER])
+
+    expected = np.exp(CALIBRATION.bias) / np.exp(CALIBRATION.bias).sum()
+    for prediction in predictions:
+        np.testing.assert_allclose(prediction.scores, expected, atol=1e-6)
+        assert prediction.top is Expression.HAPPY
+
+
+def test_a_calibrated_card_on_disk_is_honoured_by_the_real_onnx_path(tmp_path: Path) -> None:
+    plain_model = write_expression_model(tmp_path / "plain")
+    plain = open_expression_classifier(plain_model, CPU_ONLY).classify(NOISE, [CENTRE])[0]
+    model = write_expression_model(
+        tmp_path / "calibrated", edit=lambda d: d.update(calibration=CALIBRATION.to_json_dict())
+    )
+
+    calibrated = open_expression_classifier(model, CPU_ONLY).classify(NOISE, [CENTRE])[0]
+
+    np.testing.assert_allclose(calibrated.scores, CALIBRATION.apply(plain.scores[None, :])[0], atol=1e-6)

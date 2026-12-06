@@ -1,6 +1,7 @@
-"""EXP-03, EXP-04: the model card and the face-crop policy it carries."""
+"""EXP-03, EXP-04, CRD-01: the model card and the face-crop policy it carries."""
 
 import copy
+import dataclasses
 import json
 from typing import cast
 
@@ -11,7 +12,9 @@ from hypothesis import strategies as st
 
 from vultus.learning.domain import (
     CARD_SCHEMA,
+    CARD_SCHEMA_V1,
     CLASS_COUNT,
+    Calibration,
     CardMetrics,
     ConfusionMatrix,
     ExpressionModelCard,
@@ -76,8 +79,9 @@ def test_card_states_the_contract_m6_obeys() -> None:
         "centre": "face box centre",
         "scale": 1.25,
         "border": "replicate",
-        "aligned": False,
+        "alignment": "none",
     }
+    assert data["calibration"] is None
 
 
 def test_card_records_provenance_and_test_metrics() -> None:
@@ -111,6 +115,68 @@ def test_card_round_trips_through_json() -> None:
     assert again.crop == card.crop
 
 
+def as_v1(data: dict[str, object]) -> dict[str, object]:
+    """The same card as v0.1.0 wrote it: schema /1, `face_crop.aligned`, no calibration."""
+    old = copy.deepcopy(data)
+    old["schema"] = CARD_SCHEMA_V1
+    del old["calibration"]
+    crop = cast("dict[str, object]", old["face_crop"])
+    crop["aligned"] = crop.pop("alignment") == "eye-line"
+    return old
+
+
+@pytest.mark.parametrize("aligned", [False, True])
+def test_an_aligned_policy_round_trips_as_eye_line(aligned: bool) -> None:  # noqa: FBT001 - parameter
+    card = dataclasses.replace(make_card(), crop=FaceCropPolicy(scale=1.4, aligned=aligned))
+    data = as_json(card)
+    assert cast("dict[str, object]", data["face_crop"])["alignment"] == ("eye-line" if aligned else "none")
+    assert ExpressionModelCard.from_json_dict(data).to_json_dict() == card.to_json_dict()
+
+
+@pytest.mark.parametrize("aligned", [False, True])
+def test_a_v1_card_is_still_read(aligned: bool) -> None:  # noqa: FBT001 - parameter
+    card = dataclasses.replace(make_card(), crop=FaceCropPolicy(aligned=aligned))
+    assert ExpressionModelCard.from_json_dict(as_v1(as_json(card))).to_json_dict() == card.to_json_dict()
+
+
+def test_a_v1_card_with_v2_fields_is_refused() -> None:
+    data = as_v1(as_json(make_card()))
+    cast("dict[str, object]", data["face_crop"])["aligned"] = "no"
+    with pytest.raises(InvalidValueError, match="aligned must be a boolean"):
+        ExpressionModelCard.from_json_dict(data)
+
+
+def test_a_calibrated_card_round_trips() -> None:
+    """CRD-01: `calibration` is the fitted temperature and bias, or null."""
+    calibration = Calibration(1.4, np.arange(CLASS_COUNT, dtype=np.float32) - 3, "takes/validation", 812)
+    card = dataclasses.replace(make_card(), calibration=calibration)
+    data = as_json(card)
+    assert data["calibration"] == {
+        "temperature": 1.4,
+        "bias": [-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0],
+        "fitted_on": "takes/validation",
+        "samples": 812,
+    }
+    again = ExpressionModelCard.from_json_dict(data)
+    assert again.to_json_dict() == card.to_json_dict()
+    assert again.calibration is not None
+    assert as_v1(as_json(make_card())).get("calibration", "absent") == "absent"
+
+
+def test_an_ill_formed_calibration_is_refused() -> None:
+    data = as_json(make_card())
+    data["calibration"] = {"temperature": -1.0, "bias": [0.0] * CLASS_COUNT, "fitted_on": "v", "samples": 3}
+    with pytest.raises(InvalidValueError, match="temperature"):
+        ExpressionModelCard.from_json_dict(data)
+
+
+def test_a_card_without_calibration_is_refused() -> None:
+    data = as_json(make_card())
+    del data["calibration"]
+    with pytest.raises(InvalidValueError, match="calibration is missing"):
+        ExpressionModelCard.from_json_dict(data)
+
+
 def _without(path: tuple[str, ...]) -> dict[str, object]:
     data = copy.deepcopy(as_json(make_card()))
     node: dict[str, object] = data
@@ -140,7 +206,8 @@ def test_a_missing_field_is_refused_by_name(path: tuple[str, ...]) -> None:
 @pytest.mark.parametrize(
     ("key", "value"),
     [
-        ("schema", "vultus.expression-model-card/2"),
+        ("schema", "vultus.expression-model-card/3"),
+        ("schema", None),
         ("classes", [e.value for e in reversed(Expression)]),  # another class order (AD-012)
         ("classes", [e.value for e in Expression][:6]),
     ],
@@ -160,7 +227,8 @@ def test_another_schema_or_class_order_is_refused(key: str, value: object) -> No
         ("input", "shape", [None, 3, 48, 48]),
         ("output", "shape", [None, 8]),
         ("face_crop", "scale", "big"),
-        ("face_crop", "aligned", "no"),
+        ("face_crop", "alignment", "no"),
+        ("face_crop", "alignment", True),
         ("training", "best_epoch", True),
         ("test", "confusion", [[0] * CLASS_COUNT] * (CLASS_COUNT - 1)),
         ("test", "confusion", [[0] * (CLASS_COUNT - 1)] * CLASS_COUNT),
